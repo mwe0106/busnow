@@ -95,8 +95,13 @@ describe('plain-HTTP guard bypass attempts in release builds [SEC-22]', () => {
     expect(isAllowedBaseUrl(url, false)).toBe(false);
   });
 
-  it.each(['HTTPS://api.example.com', 'http://127.0.0.1:8000/', ' http://192.168.10.20:8000 '])('allows %s', (url) => {
+  it.each(['HTTPS://api.example.com', ' https://busnow.example.org/ '])('allows %s', (url) => {
     expect(isAllowedBaseUrl(url, false)).toBe(true);
+  });
+
+  // F-F03 (orchestrator decision): release builds are https-only, so loopback / private http is refused too.
+  it.each(['http://127.0.0.1:8000/', ' http://192.168.10.20:8000 '])('refuses private-network http %s', (url) => {
+    expect(isAllowedBaseUrl(url, false)).toBe(false);
   });
 });
 

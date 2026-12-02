@@ -96,9 +96,15 @@ it('POSTs JSON and DELETE resolves on 204 without a body', async () => {
   expect(fetchMock.mock.calls[1][1].method).toBe('DELETE');
 });
 
-it('refuses a public http:// server in a release build without sending anything [SEC-22]', async () => {
+it('refuses an http:// server in a release build without sending anything [SEC-22] (F-F03)', async () => {
   runtime.isDev = false;
-  // The test base URL is http://localhost:8000 (loopback) → allowed even in release builds.
+  // The test base URL is http://localhost:8000. Release builds are https-only, loopback included.
+  await expect(apiGet('/routes', { q: '1' })).rejects.toMatchObject({ code: 'CONFIG' });
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it('allows the same http:// server in a development build [SEC-22]', async () => {
+  runtime.isDev = true;
   fetchMock.mockReturnValueOnce(respond(200, []));
   await expect(apiGet('/routes', { q: '1' })).resolves.toEqual([]);
 });

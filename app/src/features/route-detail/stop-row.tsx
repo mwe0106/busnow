@@ -45,7 +45,7 @@ function StopRowImpl({
   const moving = buses.filter((b) => !b.at_stop);
   const sub = [stop.ars_id, stop.direction ? t('route.toward', { name: stop.direction }) : null]
     .filter(Boolean)
-    .join(' · ');
+    .join(t('common.separator'));
   const label = [
     t('route.seqLabel', { seq: stop.seq }),
     stop.name,

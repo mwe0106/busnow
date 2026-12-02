@@ -25,6 +25,7 @@ import { AlertCard } from '@/features/alerts/alert-card';
 import { cancelAlert } from '@/features/alerts/alert-service';
 import { type LocalAlert, useLocalAlerts } from '@/features/alerts/alerts-store';
 import { useAlertSync } from '@/features/alerts/use-alert-sync';
+import { useReconnectedNotice } from '@/features/app/use-reconnected-notice';
 import { type FavoriteItem, useFavorites } from '@/features/favorites/favorites-store';
 import { recentActions, type RecentItem, useRecent } from '@/features/favorites/recent-store';
 
@@ -87,6 +88,7 @@ export function SearchScreen() {
   const recent = useRecent();
   const [cancelling, setCancelling] = useState<string | null>(null);
   useAlertSync();
+  useReconnectedNotice();
 
   const openRoute = useCallback(
     (route: RouteSummary) => router.push(`/routes/${route.id}` as Href),
@@ -197,7 +199,9 @@ export function SearchScreen() {
       <StateView kind="error" error={search.error} onRetry={() => void search.refetch()} />
     );
   } else if (search.data.length === 0) {
-    body = <StateView kind="empty" title={t('search.empty', { query })} description={t('search.emptyExample')} />;
+    body = (
+      <StateView kind="empty" announce title={t('search.empty', { query })} description={t('search.emptyExample')} />
+    );
   } else {
     body = (
       <View style={styles.flex} testID="search-results">

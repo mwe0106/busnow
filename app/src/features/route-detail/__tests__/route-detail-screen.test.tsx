@@ -170,7 +170,7 @@ describe('S02 route detail', () => {
     await renderRoute({ routeId: '990000012' }, true);
     await advance(10_000);
     expect(callCount('/routes/990000012')).toBe(1);
-    expect(screen.getByText('오늘 버스 정보 조회 한도를 넘었어요')).toBeTruthy();
+    expect(screen.getByText('오늘 버스 정보 조회 한도를 넘었어요. 내일 다시 이용해 주세요')).toBeTruthy();
   });
 
   it('a failed refresh keeps the data with a banner that clears on the next success [AC-07-8] [USA-12]', async () => {

@@ -24,6 +24,20 @@ describe('user-facing copy [USA-14] [USA-29]', () => {
     }
   });
 
+  // F-F05 (USA-15, WCAG 3.3.3): errors that a retry will not fix still say what to do next.
+  const nextAction: Record<string, RegExp> = {
+    ko: /해 주세요|이용해 주세요/,
+    en: /Please /,
+    ja: /ください/,
+    zh: /请/,
+  };
+  it.each(Object.keys(resources))('%s NOT_FOUND / UPSTREAM_AUTH / UPSTREAM_QUOTA include a next action [USA-15]', (lang) => {
+    const errors = resources[lang as keyof typeof resources].error;
+    for (const code of ['NOT_FOUND', 'UPSTREAM_AUTH', 'UPSTREAM_QUOTA'] as const) {
+      expect({ code, text: errors[code], ok: nextAction[lang].test(errors[code]) }).toEqual({ code, text: errors[code], ok: true });
+    }
+  });
+
   it('English plurals use one/other', async () => {
     await i18n.changeLanguage('en');
     expect(i18n.t('arrival.stopsAway', { count: 1 })).toBe('1 stop away');

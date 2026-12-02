@@ -93,7 +93,7 @@ export function AlertSheet(props: Props) {
     }
   };
 
-  const subtitle = `${props.routeName} · ${props.stopName}${props.arsId ? ` (${props.arsId})` : ''}`;
+  const subtitle = `${props.routeName}${t('common.separator')}${props.stopName}${props.arsId ? ` (${props.arsId})` : ''}`;
 
   return (
     <BottomSheet

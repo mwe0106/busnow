@@ -27,9 +27,10 @@ npx expo run:android          # development build (native modules are used, so n
   472 (`990000001`) stop seq 30 (`991000034`) → first bus in 254 s. Error demo routes can be opened by deep link:
   `busnow://routes/990000011` (service unavailable), `990000012` (quota), `990000013` (fails 1 in 4 refreshes),
   `990000099` (not found).
-- **Release builds must use `https://`** for a public server. Plain `http://` is accepted in release builds
-  only for loopback / private-network hosts (e.g. a dummy server on the same Wi‑Fi); otherwise no request is
-  sent and the app shows a configuration error (`src/lib/http-guard.ts`).
+- **Release builds accept `https://` only** (loopback / private-network `http://` included — Android blocks
+  clear text in release builds). Otherwise no request is sent and the app shows a configuration error
+  (`src/lib/http-guard.ts`). Host the demo server on HTTPS; to check against a local dummy server use a
+  development build: `EXPO_PUBLIC_API_BASE_URL=http://192.168.x.x:8000 npx expo run:android`.
 
 ## Notifications (V1)
 

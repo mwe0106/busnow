@@ -108,7 +108,7 @@ describe('S01 search', () => {
     });
     await renderWithProviders(<SearchScreen />);
     await typeQuery('472');
-    expect(await screen.findByText('오늘 버스 정보 조회 한도를 넘었어요')).toBeTruthy();
+    expect(await screen.findByText('오늘 버스 정보 조회 한도를 넘었어요. 내일 다시 이용해 주세요')).toBeTruthy();
     expect(screen.queryByText(/__SERVER_MSG__/)).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: '다시 시도' }));
     expect(await screen.findByText('472')).toBeTruthy();

@@ -34,7 +34,7 @@ export function routeMeta(t: TFunction, route: RouteSummary): string {
     route.interval_min ? t('search.interval', { min: route.interval_min }) : null,
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(t('common.separator'));
 }
 
 /** Route row (03 §3-3): number in `text` color + type badge, terminals, timetable. */

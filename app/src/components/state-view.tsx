@@ -13,7 +13,14 @@ type Props =
   | { kind: 'loading' }
   | { kind: 'skeleton'; rows?: number }
   | { kind: 'message'; text: string; testID?: string }
-  | { kind: 'empty'; title: string; description?: string; action?: { label: string; onPress: () => void } }
+  | {
+      kind: 'empty';
+      title: string;
+      description?: string;
+      action?: { label: string; onPress: () => void };
+      /** The empty state is the answer to something the user just did (e.g. a search) → read it (07 F-F02). */
+      announce?: boolean;
+    }
   | { kind: 'error'; error: unknown; onRetry: () => void; secondary?: { label: string; onPress: () => void } }
   | { kind: 'offline'; onRetry: () => void }
   | { kind: 'waking' }
@@ -53,7 +60,7 @@ export function StateView(props: Props) {
     case 'empty':
       return (
         <View style={styles.center} testID="state-empty">
-          <View accessible>
+          <View accessible accessibilityLiveRegion={props.announce ? 'polite' : undefined}>
             <AppText variant="titleMedium" style={styles.text}>
               {props.title}
             </AppText>

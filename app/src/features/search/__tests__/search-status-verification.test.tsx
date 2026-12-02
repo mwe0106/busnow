@@ -59,9 +59,8 @@ describe('S01 status announcements', () => {
     expect(screen.queryByTestId('banner-offline')).toBeNull();
   });
 
-  // F-F02: zero results render StateView "empty" without a live region, so a screen-reader user who
-  // typed "9999" hears nothing (the non-empty count is announced).
-  it.failing('"no route" result is announced like the result count [USA-21] [USA-07]', async () => {
+  // F-F02 (fixed): zero results are announced like the result count.
+  it('"no route" result is announced like the result count [USA-21] [USA-07]', async () => {
     mockApi({ '/health': health('dummy'), '/routes': [] });
     await renderWithProviders(<SearchScreen />);
     await typeQuery('9999');
@@ -75,8 +74,8 @@ describe('S01 status announcements', () => {
     expect(live).toBe('polite');
   });
 
-  // F-F01: status.reconnected ("다시 연결되었어요") exists in resources but is never shown/announced.
-  it.failing('coming back online announces "다시 연결되었어요" once [USA-09]', async () => {
+  // F-F01 (fixed): coming back online shows and announces status.reconnected once.
+  it('coming back online announces "다시 연결되었어요" once [USA-09]', async () => {
     const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
     mockApi({ '/health': health('dummy') });
     await renderWithProviders(<SearchScreen />);

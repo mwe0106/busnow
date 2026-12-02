@@ -31,6 +31,7 @@ export function AlertCard({
         : t('alert.statusExpired');
   const stop = a.ars_id ? `${a.stop_name} (${a.ars_id})` : a.stop_name;
   const minutes = t('alert.cardMinutes', { min: a.minutes_before });
+  const separator = t('common.separator');
 
   return (
     <View testID={`alert-card-${a.id}`} style={[styles.card, { backgroundColor: palette.surface }]}>
@@ -43,11 +44,14 @@ export function AlertCard({
         <View style={styles.titleRow}>
           <Icon name="bell" size={20} color={a.status === 'active' ? palette.success : palette.textSecondary} />
           <AppText variant="titleMedium" style={styles.flex} numberOfLines={2}>
-            {a.route_name} · {stop}
+            {a.route_name}
+            {separator}
+            {stop}
           </AppText>
         </View>
         <AppText variant="bodyMedium" color="textSecondary">
-          {minutes} ·{' '}
+          {minutes}
+          {separator}
           <AppText variant="bodyMedium" color={a.status === 'active' ? 'success' : 'textSecondary'}>
             {status}
           </AppText>

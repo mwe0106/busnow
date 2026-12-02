@@ -20,6 +20,7 @@ import { formatKstTime, normalizeHm } from '@/lib/time-format';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { useWakingState } from '@/lib/use-waking-state';
 import { findActiveAlert, useLocalAlerts } from '@/features/alerts/alerts-store';
+import { useReconnectedNotice } from '@/features/app/use-reconnected-notice';
 import { FavoriteToggle } from '@/features/favorites/favorite-toggle';
 import { favoriteActions } from '@/features/favorites/favorites-store';
 import { recentActions } from '@/features/favorites/recent-store';
@@ -43,6 +44,7 @@ export function RouteDetailScreen({ params: raw }: { params: RawParams }) {
   const router = useRouter();
   const snackbar = useSnackbar();
   const reducedMotion = useReducedMotion();
+  useReconnectedNotice();
   const params = useMemo(() => parseRouteParams(raw), [raw]);
   const routeId = params?.routeId ?? null;
 

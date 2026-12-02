@@ -26,6 +26,7 @@ import { AlertSheet } from '@/features/alerts/alert-sheet';
 import { cancelAlert } from '@/features/alerts/alert-service';
 import { findActiveAlert, useLocalAlerts } from '@/features/alerts/alerts-store';
 import { useAlertSync } from '@/features/alerts/use-alert-sync';
+import { useReconnectedNotice } from '@/features/app/use-reconnected-notice';
 import { isOld, isStale, pickBanner } from '@/features/route-detail/realtime-status';
 
 import { ArrivalCard } from './arrival-card';
@@ -40,6 +41,7 @@ export function StopArrivalsScreen({ params: raw }: { params: RawParams }) {
   const router = useRouter();
   const snackbar = useSnackbar();
   const queryClient = useQueryClient();
+  useReconnectedNotice();
   const params = useMemo(() => parseStopParams(raw), [raw]);
   const detail = useRouteDetail(params?.routeId ?? null);
 
@@ -103,7 +105,7 @@ export function StopArrivalsScreen({ params: raw }: { params: RawParams }) {
       stop.direction ? t('route.toward', { name: stop.direction }) : null,
     ]
       .filter(Boolean)
-      .join(' · ');
+      .join(t('common.separator'));
 
     let cards: React.ReactNode;
     if (data) {
