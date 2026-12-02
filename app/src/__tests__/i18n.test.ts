@@ -8,11 +8,11 @@ function keys(value: unknown, prefix = ''): string[] {
 describe('translations', () => {
   const reference = keys(resources.ko).sort();
 
-  it.each(Object.keys(resources))('%s has exactly the same keys as ko', (lang) => {
+  it.each(Object.keys(resources))('%s has exactly the same keys as ko', (lang: string) => {
     expect(keys(resources[lang as keyof typeof resources]).sort()).toEqual(reference);
   });
 
-  it.each(Object.keys(resources))('%s keeps every {{placeholder}} of ko', (lang) => {
+  it.each(Object.keys(resources))('%s keeps every {{placeholder}} of ko', (lang: string) => {
     const strings = resources[lang as keyof typeof resources];
     const get = (obj: unknown, path: string) =>
       path.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown>)[k], obj) as string;

@@ -1,7 +1,7 @@
 import { ApiError, apiGet } from '@/api/client';
 
 const fetchMock = jest.fn();
-global.fetch = fetchMock as unknown as typeof fetch;
+globalThis.fetch = fetchMock as unknown as typeof fetch;
 
 function respond(status: number, body: unknown) {
   return Promise.resolve({
@@ -36,7 +36,7 @@ it('treats a non-JSON error page as UNKNOWN, a bare 404 as NOT_FOUND', async () 
 
 it('turns a network failure into NETWORK', async () => {
   fetchMock.mockReturnValueOnce(Promise.reject(new TypeError('Network request failed')));
-  const error = await apiGet('/routes').catch((e) => e);
+  const error: unknown = await apiGet('/routes').catch((e: unknown) => e);
   expect(error).toBeInstanceOf(ApiError);
-  expect(error.code).toBe('NETWORK');
+  expect((error as ApiError).code).toBe('NETWORK');
 });

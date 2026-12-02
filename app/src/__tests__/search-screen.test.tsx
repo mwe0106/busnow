@@ -2,7 +2,7 @@ import '@/i18n';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import i18n from 'i18next';
+import { changeLanguage } from 'i18next';
 
 import SearchScreen from '@/app/index';
 
@@ -11,7 +11,7 @@ jest.mock('expo-router', () => ({
 }));
 
 const fetchMock = jest.fn();
-global.fetch = fetchMock as unknown as typeof fetch;
+globalThis.fetch = fetchMock as unknown as typeof fetch;
 
 const route472 = {
   id: '100100075',
@@ -40,7 +40,7 @@ async function typeQuery(text: string) {
   });
 }
 
-beforeAll(() => i18n.changeLanguage('ko'));
+beforeAll(() => changeLanguage('ko'));
 beforeEach(() => jest.useFakeTimers());
 afterEach(() => {
   jest.useRealTimers();
