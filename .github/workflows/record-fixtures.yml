@@ -41,6 +41,7 @@ jobs:
           # shellcheck disable=SC2086
           uv run python scripts/record_fixtures.py $ROUTES
       - name: Check no key leaked into fixtures
+        if: always()
         env:
           BUSNOW_SERVICE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
         run: |
@@ -48,8 +49,10 @@ jobs:
             echo "::error::service key found in fixtures"
             exit 1
           fi
+      # Upload even when some calls failed: partial recordings show which operations the key reaches.
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: fixtures
           path: server/fixtures/*.json
-          if-no-files-found: error
+          if-no-files-found: warn
