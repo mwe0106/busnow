@@ -49,6 +49,13 @@
             ]
           }
         }
+      ],
+      "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "color": "#1B63D9"
+        }
       ]
     ],
     "experiments": {

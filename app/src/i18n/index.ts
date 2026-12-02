@@ -1,16 +1,23 @@
 import { getLocales } from 'expo-localization';
-import i18n from 'i18next';
+import i18n, { changeLanguage } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
-import { LANGUAGES, type Language, resources } from './resources';
+import { detectLanguage } from './detect-language';
+import { languageStore } from './language-store';
+import { type Language, type LanguageSetting, resources } from './resources';
 
-/** First device language we support; English otherwise. */
-export function detectLanguage(): Language {
-  for (const locale of getLocales()) {
-    const code = locale.languageCode as Language | null;
-    if (code && LANGUAGES.includes(code)) return code;
+export { detectLanguage };
+
+export function systemLanguage(): Language {
+  try {
+    return detectLanguage(getLocales());
+  } catch {
+    return 'en';
   }
-  return 'en';
+}
+
+export function resolveLanguage(setting: LanguageSetting): Language {
+  return setting === 'system' ? systemLanguage() : setting;
 }
 
 // eslint-disable-next-line import/no-named-as-default-member -- i18next's documented setup
@@ -18,10 +25,23 @@ i18n.use(initReactI18next).init({
   resources: Object.fromEntries(
     Object.entries(resources).map(([lang, strings]) => [lang, { translation: strings }]),
   ),
-  lng: detectLanguage(),
+  lng: systemLanguage(),
   fallbackLng: 'en',
   interpolation: { escapeValue: false }, // React already escapes
   returnNull: false,
 });
+
+/** Saves the choice and switches immediately, without a restart (SC-06, AC-06-3). */
+export async function setLanguageSetting(setting: LanguageSetting): Promise<void> {
+  languageStore.set(() => setting);
+  await changeLanguage(resolveLanguage(setting));
+}
+
+/** Restores the saved language at startup (AC-06-4). */
+export async function restoreLanguage(): Promise<void> {
+  const setting = await languageStore.hydrate();
+  const lang = resolveLanguage(setting);
+  if (i18n.language !== lang) await changeLanguage(lang);
+}
 
 export default i18n;

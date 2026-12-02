@@ -1,65 +1,112 @@
-import { Link } from 'expo-router';
+import type { TFunction } from 'i18next';
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { type AccessibilityActionEvent, Pressable, StyleSheet, View } from 'react-native';
 
-import type { RouteSummary } from '@/api/types';
-import { RouteTypeColor, Spacing, usePalette } from '@/constants/theme';
+import { safeRouteType, type RouteSummary } from '@/api/types';
+import { Spacing, usePalette } from '@/constants/theme';
 
-type Props = { route: RouteSummary };
+import { RouteTypeBadge } from './badges';
+import { Icon } from './icon';
+import { AppText } from './text';
 
-export const RouteRow = memo(function RouteRow({ route }: Props) {
+type Props = {
+  route: RouteSummary;
+  onPress: (route: RouteSummary) => void;
+  /** Favorite whose route no longer exists (EX-08). */
+  stale?: boolean;
+  /** Recent list: long press / accessibility action "delete" (03 §3-3). */
+  onDelete?: (route: RouteSummary) => void;
+  testID?: string;
+};
+
+export function routeMeta(t: TFunction, route: RouteSummary): string {
+  const first = route.first_bus_time;
+  const last = route.last_bus_time;
+  return [
+    first && last
+      ? t('search.hours', { first, last })
+      : first
+        ? t('search.firstOnly', { first })
+        : last
+          ? t('search.lastOnly', { last })
+          : null,
+    route.interval_min ? t('search.interval', { min: route.interval_min }) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/** Route row (03 §3-3): number in `text` color + type badge, terminals, timetable. */
+export const RouteRow = memo(function RouteRow({ route, onPress, stale, onDelete, testID }: Props) {
   const { t } = useTranslation();
   const palette = usePalette();
-  const color = RouteTypeColor[route.type];
+  const type = safeRouteType(route.type);
+  const meta = stale ? t('home.staleRoute') : routeMeta(t, route);
+  const label = [
+    t('search.rowLabel', {
+      type: t(`routeType.${type}`),
+      name: route.name,
+      from: route.start_stop_name,
+      to: route.end_stop_name,
+    }),
+    meta,
+  ]
+    .filter(Boolean)
+    .join(', ');
+
+  const onAction = (event: AccessibilityActionEvent) => {
+    if (event.nativeEvent.actionName === 'delete') onDelete?.(route);
+    if (event.nativeEvent.actionName === 'activate') onPress(route);
+  };
 
   return (
-    <Link
-      href={{ pathname: '/routes/[routeId]', params: { routeId: route.id, name: route.name } }}
-      asChild>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${t(`routeType.${route.type}`)} ${route.name}`}
-        style={({ pressed }) => [
-          styles.row,
-          { borderBottomColor: palette.border },
-          pressed && { backgroundColor: palette.surface },
-        ]}>
+    <Pressable
+      testID={testID ?? `route-row-${route.id}`}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={t('search.rowHint')}
+      accessibilityActions={onDelete ? [{ name: 'activate' }, { name: 'delete', label: t('common.delete') }] : undefined}
+      onAccessibilityAction={onDelete ? onAction : undefined}
+      onPress={() => onPress(route)}
+      onLongPress={onDelete ? () => onDelete(route) : undefined}
+      android_ripple={{ color: palette.text, foreground: true }}
+      style={({ pressed }) => [
+        styles.row,
+        { borderBottomColor: palette.border },
+        pressed && { backgroundColor: palette.surface },
+      ]}>
+      <View style={styles.main}>
         <View style={styles.header}>
-          <Text style={[styles.name, { color }]}>{route.name}</Text>
-          <View style={[styles.badge, { backgroundColor: color }]}>
-            <Text style={styles.badgeText}>{t(`routeType.${route.type}`)}</Text>
-          </View>
+          <AppText variant="titleLarge">{route.name}</AppText>
+          <RouteTypeBadge type={type} />
         </View>
-        <Text style={[styles.terminals, { color: palette.text }]} numberOfLines={1}>
-          {route.start_stop_name} ↔ {route.end_stop_name}
-        </Text>
-        <Text style={[styles.meta, { color: palette.textSecondary }]}>
-          {[
-            route.first_bus_time && route.last_bus_time
-              ? t('search.hours', { first: route.first_bus_time, last: route.last_bus_time })
-              : null,
-            route.interval_min ? t('search.interval', { min: route.interval_min }) : null,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </Text>
-      </Pressable>
-    </Link>
+        {route.start_stop_name || route.end_stop_name ? (
+          <AppText variant="bodyLarge" numberOfLines={2} ellipsizeMode="tail">
+            {route.start_stop_name} ↔ {route.end_stop_name}
+          </AppText>
+        ) : null}
+        {meta ? (
+          <AppText variant="bodyMedium" color={stale ? 'warning' : 'textSecondary'}>
+            {meta}
+          </AppText>
+        ) : null}
+      </View>
+      <Icon name="chevronRight" size={24} color={palette.textSecondary} />
+    </Pressable>
   );
 });
 
 const styles = StyleSheet.create({
   row: {
+    minHeight: 72,
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    gap: Spacing.xs,
+    gap: Spacing.sm,
   },
-  header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  name: { fontSize: 22, fontWeight: '700' },
-  badge: { borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 },
-  badgeText: { color: '#FFFFFF', fontSize: 12, fontWeight: '600' },
-  terminals: { fontSize: 15 },
-  meta: { fontSize: 13 },
+  main: { flex: 1, gap: Spacing.xs },
+  header: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.sm },
 });

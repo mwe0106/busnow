@@ -7,4 +7,9 @@ module.exports = defineConfig([
   {
     ignores: ['dist/*'],
   },
+  {
+    // jest.mock() factories must use require() (they are hoisted above imports).
+    files: ['**/__tests__/**', 'jest.setup.ts'],
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
 ]);

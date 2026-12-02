@@ -1,26 +1,25 @@
 import '@/i18n';
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useColorScheme } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { ApiError } from '@/api/client';
+import { makeQueryClient } from '@/api/query-client';
+import { SnackbarProvider } from '@/components/snackbar';
+import { useAppBootstrap } from '@/features/app/use-app-bootstrap';
+import { useNotificationRouting } from '@/features/alerts/use-notification-routing';
 
-function makeQueryClient() {
-  return new QueryClient({
-    defaultOptions: {
-      queries: {
-        // Retry transient failures only; NOT_FOUND or a spent quota will not fix themselves.
-        retry: (failureCount, error) =>
-          failureCount < 2 &&
-          error instanceof ApiError &&
-          ['NETWORK', 'TIMEOUT', 'UPSTREAM_UNAVAILABLE'].includes(error.code),
-      },
-    },
-  });
+/** Back from a deep-linked screen goes to the home screen (01 §4-2). */
+export const unstable_settings = { initialRouteName: 'index' };
+
+function AppEffects() {
+  useAppBootstrap();
+  useNotificationRouting();
+  return null;
 }
 
 export default function RootLayout() {
@@ -29,14 +28,23 @@ export default function RootLayout() {
   const [queryClient] = useState(makeQueryClient);
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
-        <StatusBar style="auto" />
-        <Stack>
-          <Stack.Screen name="index" options={{ title: t('search.title') }} />
-          <Stack.Screen name="routes/[routeId]" options={{ title: t('route.title') }} />
-        </Stack>
-      </ThemeProvider>
-    </QueryClientProvider>
+    <SafeAreaProvider>
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
+          <SnackbarProvider>
+            <StatusBar style="auto" />
+            <AppEffects />
+            <Stack>
+              <Stack.Screen name="index" options={{ title: t('search.title') }} />
+              <Stack.Screen name="routes/[routeId]/index" options={{ title: t('route.title') }} />
+              <Stack.Screen name="routes/[routeId]/stops/[stopId]" options={{ title: t('route.title') }} />
+              <Stack.Screen name="settings/index" options={{ title: t('settings.title') }} />
+              <Stack.Screen name="settings/language" options={{ title: t('language.title') }} />
+              <Stack.Screen name="settings/about" options={{ title: t('about.title') }} />
+            </Stack>
+          </SnackbarProvider>
+        </ThemeProvider>
+      </QueryClientProvider>
+    </SafeAreaProvider>
   );
 }

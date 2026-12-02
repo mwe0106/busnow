@@ -1,46 +1,142 @@
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
-import { ApiError } from '@/api/client';
-import { Spacing, usePalette } from '@/constants/theme';
+import { errorCodeOf } from '@/api/client';
+import { Radius, Spacing, usePalette } from '@/constants/theme';
 
-/** Centered loading / message / error-with-retry block shared by every screen. */
-export function StateView(
-  props: { kind: 'loading' } | { kind: 'message'; text: string } | { kind: 'error'; error: unknown; onRetry: () => void },
-) {
+import { Button } from './button';
+import { Icon } from './icon';
+import { SkeletonRows } from './skeleton';
+import { AppText } from './text';
+
+type Props =
+  | { kind: 'loading' }
+  | { kind: 'skeleton'; rows?: number }
+  | { kind: 'message'; text: string; testID?: string }
+  | { kind: 'empty'; title: string; description?: string; action?: { label: string; onPress: () => void } }
+  | { kind: 'error'; error: unknown; onRetry: () => void; secondary?: { label: string; onPress: () => void } }
+  | { kind: 'offline'; onRetry: () => void }
+  | { kind: 'waking' }
+  | { kind: 'not-found'; text: string; onGoHome: () => void };
+
+/** Loading / empty / error / waking / offline / not-found block shared by every screen (03 §3-5). */
+export function StateView(props: Props) {
   const { t } = useTranslation();
   const palette = usePalette();
 
-  if (props.kind === 'loading') {
-    return (
-      <View style={styles.center} testID="state-loading">
-        <ActivityIndicator color={palette.accent} />
-      </View>
-    );
+  switch (props.kind) {
+    case 'loading':
+      return (
+        <View
+          style={styles.center}
+          testID="state-loading"
+          accessible
+          accessibilityLabel={t('common.loading')}
+          accessibilityState={{ busy: true }}>
+          <ActivityIndicator color={palette.accent} />
+        </View>
+      );
+    case 'skeleton':
+      return (
+        <View testID="state-loading" accessible accessibilityLabel={t('common.loading')} accessibilityState={{ busy: true }}>
+          <SkeletonRows count={props.rows ?? 6} />
+        </View>
+      );
+    case 'message':
+      return (
+        <View style={styles.center} testID={props.testID}>
+          <AppText variant="bodyMedium" color="textSecondary" style={styles.text}>
+            {props.text}
+          </AppText>
+        </View>
+      );
+    case 'empty':
+      return (
+        <View style={styles.center} testID="state-empty">
+          <View accessible>
+            <AppText variant="titleMedium" style={styles.text}>
+              {props.title}
+            </AppText>
+            {props.description ? (
+              <AppText variant="bodyMedium" color="textSecondary" style={styles.text}>
+                {props.description}
+              </AppText>
+            ) : null}
+          </View>
+          {props.action ? <Button variant="outlined" label={props.action.label} onPress={props.action.onPress} /> : null}
+        </View>
+      );
+    case 'waking':
+      return (
+        <View style={styles.center} testID="state-waking">
+          <ActivityIndicator color={palette.accent} />
+          <View accessible accessibilityLiveRegion="polite">
+            <AppText variant="titleMedium" style={styles.text}>
+              {t('state.waking')}
+            </AppText>
+            <AppText variant="bodyMedium" color="textSecondary" style={styles.text}>
+              {t('state.wakingSub')}
+            </AppText>
+          </View>
+          <View
+            style={[styles.progressTrack, { backgroundColor: palette.surface }]}
+            importantForAccessibility="no-hide-descendants"
+            accessibilityElementsHidden>
+            <View style={[styles.progressBar, { backgroundColor: palette.accent }]} />
+          </View>
+        </View>
+      );
+    case 'offline':
+      return (
+        <View style={styles.center} testID="state-offline">
+          <Icon name="cloudOff" size={48} color={palette.textSecondary} />
+          <AppText variant="titleMedium" style={styles.text} accessibilityLiveRegion="polite">
+            {t('state.offline')}
+          </AppText>
+          <Button testID="retry-button" label={t('common.retry')} onPress={props.onRetry} />
+        </View>
+      );
+    case 'not-found':
+      return (
+        <View style={styles.center} testID="state-not-found">
+          <Icon name="warning" size={48} color={palette.danger} />
+          <AppText variant="titleMedium" style={styles.text} accessibilityLiveRegion="polite">
+            {props.text}
+          </AppText>
+          <Button testID="go-home-button" variant="outlined" label={t('common.goHome')} onPress={props.onGoHome} />
+        </View>
+      );
+    case 'error': {
+      const code = errorCodeOf(props.error);
+      return (
+        <View style={styles.center} testID="state-error">
+          <Icon name="warning" size={48} color={palette.danger} />
+          <AppText variant="bodyLarge" style={styles.text} accessibilityLiveRegion="polite" testID="error-message">
+            {t(`error.${code}`, { defaultValue: t('error.UNKNOWN') })}
+          </AppText>
+          <Button testID="retry-button" label={t('common.retry')} onPress={props.onRetry} />
+          {props.secondary ? (
+            <Button variant="outlined" label={props.secondary.label} onPress={props.secondary.onPress} />
+          ) : null}
+        </View>
+      );
+    }
   }
-  if (props.kind === 'message') {
-    return (
-      <View style={styles.center}>
-        <Text style={[styles.text, { color: palette.textSecondary }]}>{props.text}</Text>
-      </View>
-    );
-  }
-  const code = props.error instanceof ApiError ? props.error.code : 'UNKNOWN';
-  return (
-    <View style={styles.center}>
-      <Text style={[styles.text, { color: palette.danger }]}>{t(`error.${code}`)}</Text>
-      <Pressable
-        accessibilityRole="button"
-        onPress={props.onRetry}
-        style={[styles.button, { borderColor: palette.accent }]}>
-        <Text style={{ color: palette.accent, fontWeight: '600' }}>{t('error.retry')}</Text>
-      </Pressable>
-    </View>
-  );
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.xl, gap: Spacing.md },
-  text: { fontSize: 15, textAlign: 'center' },
-  button: { borderWidth: 1, borderRadius: 8, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm },
+  center: {
+    flexGrow: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: Spacing.xxl,
+    paddingHorizontal: Spacing.lg,
+    gap: Spacing.md,
+    maxWidth: 400,
+    alignSelf: 'center',
+    width: '100%',
+  },
+  text: { textAlign: 'center' },
+  progressTrack: { alignSelf: 'stretch', minHeight: 4, borderRadius: Radius.full, overflow: 'hidden' },
+  progressBar: { width: '40%', minHeight: 4 },
 });

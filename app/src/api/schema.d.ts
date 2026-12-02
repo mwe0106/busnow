@@ -106,15 +106,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Alerts */
+        get: operations["list_alerts_alerts_get"];
+        put?: never;
+        /** Create Alert */
+        post: operations["create_alert_alerts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/alerts/{alert_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Alert */
+        get: operations["get_alert_alerts__alert_id__get"];
+        put?: never;
+        post?: never;
+        /** Cancel Alert */
+        delete: operations["cancel_alert_alerts__alert_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Alert */
+        Alert: {
+            /**
+             * Id
+             * @description UUID v4
+             */
+            id: string;
+            /** Route Id */
+            route_id: string;
+            /** Route Name */
+            route_name: string;
+            /** Stop Id */
+            stop_id: string;
+            /** Stop Seq */
+            stop_seq: number;
+            /** Stop Name */
+            stop_name: string;
+            /** Ars Id */
+            ars_id: string | null;
+            /** Minutes Before */
+            minutes_before: number;
+            status: components["schemas"]["AlertStatus"];
+            /** Created At */
+            created_at: string;
+            /** Expires At */
+            expires_at: string;
+            /** Triggered At */
+            triggered_at: string | null;
+            /** Cancelled At */
+            cancelled_at: string | null;
+            /**
+             * Last Eta Seconds
+             * @description First bus eta at the last evaluation (at registration in the POST response)
+             */
+            last_eta_seconds: number | null;
+            /** Last Checked At */
+            last_checked_at: string;
+        };
+        /**
+         * AlertCreate
+         * @description Request body of POST /alerts. Unknown fields are rejected; integers must be JSON ints.
+         */
+        AlertCreate: {
+            /**
+             * Device Id
+             * @description Random UUID v4 per install
+             */
+            device_id: string;
+            /** Route Id */
+            route_id: string;
+            /** Stop Id */
+            stop_id: string;
+            /** Stop Seq */
+            stop_seq: number;
+            /** Minutes Before */
+            minutes_before: number;
+        };
+        /** AlertList */
+        AlertList: {
+            /**
+             * Device Id Hint
+             * @description First 8 characters of the device id
+             */
+            device_id_hint: string;
+            /** Fetched At */
+            fetched_at: string;
+            /** Alerts */
+            alerts: components["schemas"]["Alert"][];
+        };
+        /**
+         * AlertStatus
+         * @enum {string}
+         */
+        AlertStatus: "active" | "triggered" | "expired" | "cancelled";
         /** Arrival */
         Arrival: {
             /**
              * Message
-             * @description Upstream text, e.g. '3분12초후[2번째 전]'
+             * @description Upstream Korean text, e.g. '3분12초후[2번째 전]'. Compatibility only, do not display
              */
             message: string;
             /** Eta Seconds */
@@ -125,6 +235,18 @@ export interface components {
             plate_no: string | null;
             /** Is Last Bus */
             is_last_bus: boolean;
+            /**
+             * Vehicle Id
+             * @description Matches Bus.vehicle_id when known
+             */
+            vehicle_id: string | null;
+            /** @default unknown */
+            congestion: components["schemas"]["Congestion"];
+            /**
+             * Low Floor
+             * @default false
+             */
+            low_floor: boolean;
         };
         /** Bus */
         Bus: {
@@ -156,21 +278,25 @@ export interface components {
         Congestion: "unknown" | "relaxed" | "normal" | "crowded" | "very_crowded";
         /** ErrorBody */
         ErrorBody: {
-            /** Code */
+            /**
+             * Code
+             * @description Stable machine-readable error code, e.g. NOT_FOUND
+             */
             code: string;
-            /** Message */
+            /**
+             * Message
+             * @description One-line English developer message. Never shown to users
+             */
             message: string;
-        };
-        /** HTTPValidationError */
-        HTTPValidationError: {
-            /** Detail */
-            detail?: components["schemas"]["ValidationError"][];
         };
         /** Health */
         Health: {
             /** Status */
             status: string;
-            /** Mode */
+            /**
+             * Mode
+             * @description live | record | replay | dummy
+             */
             mode: string;
             /** Usage Day */
             usage_day: string;
@@ -180,6 +306,11 @@ export interface components {
             };
             /** Daily Quota Per Operation */
             daily_quota_per_operation: number;
+            /**
+             * Server Time
+             * @description Server clock (the injected clock in dummy mode)
+             */
+            server_time: string;
         };
         /** LatLng */
         LatLng: {
@@ -194,9 +325,11 @@ export interface components {
             route_id: string;
             /**
              * Fetched At
-             * @description ISO 8601, when the server fetched this from upstream
+             * @description ISO 8601, when the server produced this data
              */
             fetched_at: string;
+            /** @default unknown */
+            service_status: components["schemas"]["ServiceStatus"];
             /** Buses */
             buses: components["schemas"]["Bus"][];
         };
@@ -234,23 +367,28 @@ export interface components {
              * First Bus Time
              * @description HH:MM (KST)
              */
-            first_bus_time?: string | null;
+            first_bus_time: string | null;
             /**
              * Last Bus Time
-             * @description HH:MM (KST)
+             * @description HH:MM (KST). Earlier than first_bus_time means the next day
              */
-            last_bus_time?: string | null;
+            last_bus_time: string | null;
             /**
              * Interval Min
              * @description Headway in minutes
              */
-            interval_min?: number | null;
+            interval_min: number | null;
         };
         /**
          * RouteType
          * @enum {string}
          */
-        RouteType: "airport" | "village" | "trunk" | "branch" | "circular" | "express" | "incheon" | "gyeonggi" | "other";
+        RouteType: "airport" | "village" | "trunk" | "branch" | "circular" | "express" | "night" | "incheon" | "gyeonggi" | "other";
+        /**
+         * ServiceStatus
+         * @enum {string}
+         */
+        ServiceStatus: "running" | "ended" | "unknown";
         /** Stop */
         Stop: {
             /**
@@ -267,15 +405,15 @@ export interface components {
              * Ars Id
              * @description 5-digit stop number printed at the stop
              */
-            ars_id?: string | null;
+            ars_id: string | null;
             /** Name */
             name: string;
             position: components["schemas"]["LatLng"] | null;
             /**
              * Direction
-             * @description Heading label, e.g. 'toward X'
+             * @description Name of the place the bus heads toward from this stop
              */
-            direction?: string | null;
+            direction: string | null;
             /**
              * Is Turning Point
              * @default false
@@ -292,21 +430,11 @@ export interface components {
             stop_seq: number;
             /** Fetched At */
             fetched_at: string;
+            /** @default unknown */
+            service_status: components["schemas"]["ServiceStatus"];
             first: components["schemas"]["Arrival"] | null;
+            /** @description Always null when first is null */
             second: components["schemas"]["Arrival"] | null;
-        };
-        /** ValidationError */
-        ValidationError: {
-            /** Location */
-            loc: (string | number)[];
-            /** Message */
-            msg: string;
-            /** Error Type */
-            type: string;
-            /** Input */
-            input?: unknown;
-            /** Context */
-            ctx?: Record<string, never>;
         };
     };
     responses: never;
@@ -340,6 +468,7 @@ export interface operations {
     search_routes_routes_get: {
         parameters: {
             query: {
+                /** @description Route number, partial match. Trimmed, then must match ^[0-9A-Za-z가-힣ㄱ-ㅎㅏ-ㅣ-]{1,20}$ */
                 q: string;
             };
             header?: never;
@@ -357,22 +486,13 @@ export interface operations {
                     "application/json": components["schemas"]["RouteSummary"][];
                 };
             };
-            /** @description Route or stop not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Validation Error */
+            /** @description VALIDATION_ERROR: malformed path, query or body */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
             /** @description UPSTREAM_AUTH or UPSTREAM_UNAVAILABLE */
@@ -400,7 +520,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description busRouteId */
+                /** @description Route id (busRouteId), ASCII digits */
                 route_id: string;
             };
             cookie?: never;
@@ -416,7 +536,7 @@ export interface operations {
                     "application/json": components["schemas"]["RouteDetail"];
                 };
             };
-            /** @description Route or stop not found */
+            /** @description NOT_FOUND: route or stop not found */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -425,13 +545,13 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description Validation Error */
+            /** @description VALIDATION_ERROR: malformed path, query or body */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
             /** @description UPSTREAM_AUTH or UPSTREAM_UNAVAILABLE */
@@ -459,7 +579,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description busRouteId */
+                /** @description Route id (busRouteId), ASCII digits */
                 route_id: string;
             };
             cookie?: never;
@@ -475,7 +595,7 @@ export interface operations {
                     "application/json": components["schemas"]["RoutePath"];
                 };
             };
-            /** @description Route or stop not found */
+            /** @description NOT_FOUND: route or stop not found */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -484,13 +604,13 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description Validation Error */
+            /** @description VALIDATION_ERROR: malformed path, query or body */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
             /** @description UPSTREAM_AUTH or UPSTREAM_UNAVAILABLE */
@@ -518,7 +638,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description busRouteId */
+                /** @description Route id (busRouteId), ASCII digits */
                 route_id: string;
             };
             cookie?: never;
@@ -534,7 +654,7 @@ export interface operations {
                     "application/json": components["schemas"]["RouteBuses"];
                 };
             };
-            /** @description Route or stop not found */
+            /** @description NOT_FOUND: route or stop not found */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -543,13 +663,13 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description Validation Error */
+            /** @description VALIDATION_ERROR: malformed path, query or body */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
             /** @description UPSTREAM_AUTH or UPSTREAM_UNAVAILABLE */
@@ -580,9 +700,9 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description busRouteId */
+                /** @description Route id (busRouteId), ASCII digits */
                 route_id: string;
-                /** @description stId */
+                /** @description Stop id (stId) */
                 stop_id: string;
             };
             cookie?: never;
@@ -598,7 +718,7 @@ export interface operations {
                     "application/json": components["schemas"]["StopArrivals"];
                 };
             };
-            /** @description Route or stop not found */
+            /** @description NOT_FOUND: route or stop not found */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -607,13 +727,13 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description Validation Error */
+            /** @description VALIDATION_ERROR: malformed path, query or body */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
             /** @description UPSTREAM_AUTH or UPSTREAM_UNAVAILABLE */
@@ -627,6 +747,202 @@ export interface operations {
             };
             /** @description UPSTREAM_QUOTA or REPLAY_MISS */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_alerts_alerts_get: {
+        parameters: {
+            query: {
+                /** @description Device id (UUID v4) that owns the alerts */
+                device_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertList"];
+                };
+            };
+            /** @description VALIDATION_ERROR: malformed path, query or body */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_alert_alerts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Alert"];
+                };
+            };
+            /** @description NOT_FOUND: route, or stop at that seq */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description ALERT_DUPLICATE, ALERT_LIMIT, ALERT_NOT_IN_SERVICE or ALERT_TOO_SOON */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description PAYLOAD_TOO_LARGE: body over 1024 bytes */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description VALIDATION_ERROR: malformed path, query or body */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description UPSTREAM_AUTH or UPSTREAM_UNAVAILABLE */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description ALERT_CAPACITY, UPSTREAM_QUOTA or REPLAY_MISS */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_alert_alerts__alert_id__get: {
+        parameters: {
+            query: {
+                /** @description Device id (UUID v4) that owns the alerts */
+                device_id: string;
+            };
+            header?: never;
+            path: {
+                /** @description Alert id (UUID v4) */
+                alert_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Alert"];
+                };
+            };
+            /** @description NOT_FOUND: no such alert for this device */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description VALIDATION_ERROR: malformed path, query or body */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    cancel_alert_alerts__alert_id__delete: {
+        parameters: {
+            query: {
+                /** @description Device id (UUID v4) that owns the alerts */
+                device_id: string;
+            };
+            header?: never;
+            path: {
+                /** @description Alert id (UUID v4) */
+                alert_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND: no such alert for this device */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description VALIDATION_ERROR: malformed path, query or body */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
