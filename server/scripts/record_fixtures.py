@@ -22,17 +22,30 @@ from app.seoulbus.client import SeoulBusClient  # noqa: E402
 ARRIVAL_STOPS_PER_ROUTE = 3
 
 
-async def record_route(client: SeoulBusClient, name: str) -> str:
-    found = await client.items("busRouteInfo/getBusRouteList", strSrch=name)
+async def attempt(client: SeoulBusClient, report: dict[str, str], operation: str, **params: str):
+    """Call one operation and record the outcome instead of aborting the run."""
+    try:
+        items = await client.items(operation, **params)
+    except ApiError as exc:
+        report.setdefault(operation, f"FAIL {exc.code}")
+        return []
+    report[operation] = "ok"
+    return items
+
+
+async def record_route(client: SeoulBusClient, name: str, report: dict[str, str]) -> str:
+    found = await attempt(client, report, "busRouteInfo/getBusRouteList", strSrch=name)
     exact = [r for r in found if normalize.text(r, "busRouteNm") == name]
     if not exact:
         return f"{name}: no exact match among {len(found)} results"
     route_id = normalize.text(exact[0], "busRouteId") or ""
 
-    await client.items("busRouteInfo/getRouteInfoItem", busRouteId=route_id)
-    stations = await client.items("busRouteInfo/getStaionsByRouteList", busRouteId=route_id)
-    await client.items("busRouteInfo/getRoutePathList", busRouteId=route_id)
-    positions = await client.items("buspos/getBusPosByRtidList", busRouteId=route_id)
+    await attempt(client, report, "busRouteInfo/getRouteInfoItem", busRouteId=route_id)
+    stations = await attempt(
+        client, report, "busRouteInfo/getStaionsByRouteList", busRouteId=route_id
+    )
+    await attempt(client, report, "busRouteInfo/getRoutePathList", busRouteId=route_id)
+    positions = await attempt(client, report, "buspos/getBusPosByRtidList", busRouteId=route_id)
 
     # Arrivals at stops a couple of stops ahead of running buses, so the fixture has real ETAs.
     by_seq = {normalize.integer(s, "seq"): s for s in stations}
@@ -43,14 +56,17 @@ async def record_route(client: SeoulBusClient, name: str) -> str:
             targets.append(seq)
         if len(targets) == ARRIVAL_STOPS_PER_ROUTE:
             break
-    for seq in targets or [1]:
-        station = by_seq.get(seq) or stations[0]
-        await client.items(
-            "arrive/getArrInfoByRouteList",
-            stId=normalize.text(station, "station") or "",
-            busRouteId=route_id,
-            ord=str(seq),
-        )
+    if stations:
+        for seq in targets or [1]:
+            station = by_seq.get(seq) or stations[0]
+            await attempt(
+                client,
+                report,
+                "arrive/getArrInfoByRouteList",
+                stId=normalize.text(station, "station") or "",
+                busRouteId=route_id,
+                ord=str(seq),
+            )
     return (
         f"{name}: route {route_id}, {len(stations)} stops, {len(positions)} buses, "
         f"arrivals at seq {targets or [1]}"
@@ -59,17 +75,16 @@ async def record_route(client: SeoulBusClient, name: str) -> str:
 
 async def main(names: list[str]) -> int:
     settings = Settings(mode=Mode.RECORD)
-    failures = 0
+    report: dict[str, str] = {}
     async with httpx.AsyncClient() as http:
         client = SeoulBusClient(settings, http)
         for name in names:
-            try:
-                print(await record_route(client, name))
-            except ApiError as exc:
-                failures += 1
-                print(f"{name}: {exc.code} {exc.message}")
+            print(await record_route(client, name, report))
         print(f"upstream calls: {client.usage.snapshot()}")
-    return 1 if failures == len(names) else 0
+    print("operations:")
+    for operation, outcome in report.items():
+        print(f"  {outcome:<22} {operation}")
+    return 0 if all(v == "ok" for v in report.values()) else 1
 
 
 if __name__ == "__main__":
