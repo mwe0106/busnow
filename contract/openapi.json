@@ -1,0 +1,959 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "BusNow API",
+    "summary": "Seoul city bus routes, realtime positions and arrivals for the BusNow app",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "meta"
+        ],
+        "summary": "Health",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/routes": {
+      "get": {
+        "tags": [
+          "routes"
+        ],
+        "summary": "Search Routes",
+        "operationId": "search_routes_routes_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20,
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RouteSummary"
+                  },
+                  "title": "Response Search Routes Routes Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Route or stop not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "UPSTREAM_AUTH or UPSTREAM_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UPSTREAM_QUOTA or REPLAY_MISS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/routes/{route_id}": {
+      "get": {
+        "tags": [
+          "routes"
+        ],
+        "summary": "Route Detail",
+        "operationId": "route_detail_routes__route_id__get",
+        "parameters": [
+          {
+            "name": "route_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,12}$",
+              "description": "busRouteId",
+              "title": "Route Id"
+            },
+            "description": "busRouteId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RouteDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Route or stop not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "UPSTREAM_AUTH or UPSTREAM_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UPSTREAM_QUOTA or REPLAY_MISS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/routes/{route_id}/path": {
+      "get": {
+        "tags": [
+          "routes"
+        ],
+        "summary": "Route Path",
+        "operationId": "route_path_routes__route_id__path_get",
+        "parameters": [
+          {
+            "name": "route_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,12}$",
+              "description": "busRouteId",
+              "title": "Route Id"
+            },
+            "description": "busRouteId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutePath"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Route or stop not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "UPSTREAM_AUTH or UPSTREAM_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UPSTREAM_QUOTA or REPLAY_MISS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/routes/{route_id}/buses": {
+      "get": {
+        "tags": [
+          "realtime"
+        ],
+        "summary": "Route Buses",
+        "operationId": "route_buses_routes__route_id__buses_get",
+        "parameters": [
+          {
+            "name": "route_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,12}$",
+              "description": "busRouteId",
+              "title": "Route Id"
+            },
+            "description": "busRouteId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RouteBuses"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Route or stop not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "UPSTREAM_AUTH or UPSTREAM_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UPSTREAM_QUOTA or REPLAY_MISS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/routes/{route_id}/stops/{stop_id}/arrivals": {
+      "get": {
+        "tags": [
+          "realtime"
+        ],
+        "summary": "Stop Arrivals",
+        "operationId": "stop_arrivals_routes__route_id__stops__stop_id__arrivals_get",
+        "parameters": [
+          {
+            "name": "route_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,12}$",
+              "description": "busRouteId",
+              "title": "Route Id"
+            },
+            "description": "busRouteId"
+          },
+          {
+            "name": "stop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,12}$",
+              "description": "stId",
+              "title": "Stop Id"
+            },
+            "description": "stId"
+          },
+          {
+            "name": "seq",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "description": "Stop seq on this route",
+              "title": "Seq"
+            },
+            "description": "Stop seq on this route"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StopArrivals"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Route or stop not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "UPSTREAM_AUTH or UPSTREAM_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UPSTREAM_QUOTA or REPLAY_MISS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Arrival": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "Upstream text, e.g. '3분12초후[2번째 전]'"
+          },
+          "eta_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eta Seconds"
+          },
+          "stops_away": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stops Away"
+          },
+          "plate_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate No"
+          },
+          "is_last_bus": {
+            "type": "boolean",
+            "title": "Is Last Bus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message",
+          "eta_seconds",
+          "stops_away",
+          "plate_no",
+          "is_last_bus"
+        ],
+        "title": "Arrival"
+      },
+      "Bus": {
+        "properties": {
+          "vehicle_id": {
+            "type": "string",
+            "title": "Vehicle Id"
+          },
+          "plate_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate No"
+          },
+          "stop_seq": {
+            "type": "integer",
+            "title": "Stop Seq",
+            "description": "Seq of the stop the bus last passed or is at"
+          },
+          "at_stop": {
+            "type": "boolean",
+            "title": "At Stop",
+            "description": "True when the bus is stopped at stop_seq"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LatLng"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "low_floor": {
+            "type": "boolean",
+            "title": "Low Floor"
+          },
+          "congestion": {
+            "$ref": "#/components/schemas/Congestion"
+          },
+          "is_last_bus": {
+            "type": "boolean",
+            "title": "Is Last Bus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "vehicle_id",
+          "plate_no",
+          "stop_seq",
+          "at_stop",
+          "position",
+          "low_floor",
+          "congestion",
+          "is_last_bus"
+        ],
+        "title": "Bus"
+      },
+      "Congestion": {
+        "type": "string",
+        "enum": [
+          "unknown",
+          "relaxed",
+          "normal",
+          "crowded",
+          "very_crowded"
+        ],
+        "title": "Congestion"
+      },
+      "ErrorBody": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorBody"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "Health": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "mode": {
+            "type": "string",
+            "title": "Mode"
+          },
+          "usage_day": {
+            "type": "string",
+            "title": "Usage Day"
+          },
+          "upstream_calls": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Upstream Calls"
+          },
+          "daily_quota_per_operation": {
+            "type": "integer",
+            "title": "Daily Quota Per Operation"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "mode",
+          "usage_day",
+          "upstream_calls",
+          "daily_quota_per_operation"
+        ],
+        "title": "Health"
+      },
+      "LatLng": {
+        "properties": {
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lng": {
+            "type": "number",
+            "title": "Lng"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lat",
+          "lng"
+        ],
+        "title": "LatLng"
+      },
+      "RouteBuses": {
+        "properties": {
+          "route_id": {
+            "type": "string",
+            "title": "Route Id"
+          },
+          "fetched_at": {
+            "type": "string",
+            "title": "Fetched At",
+            "description": "ISO 8601, when the server fetched this from upstream"
+          },
+          "buses": {
+            "items": {
+              "$ref": "#/components/schemas/Bus"
+            },
+            "type": "array",
+            "title": "Buses"
+          }
+        },
+        "type": "object",
+        "required": [
+          "route_id",
+          "fetched_at",
+          "buses"
+        ],
+        "title": "RouteBuses"
+      },
+      "RouteDetail": {
+        "properties": {
+          "route": {
+            "$ref": "#/components/schemas/RouteSummary"
+          },
+          "stops": {
+            "items": {
+              "$ref": "#/components/schemas/Stop"
+            },
+            "type": "array",
+            "title": "Stops"
+          }
+        },
+        "type": "object",
+        "required": [
+          "route",
+          "stops"
+        ],
+        "title": "RouteDetail"
+      },
+      "RoutePath": {
+        "properties": {
+          "route_id": {
+            "type": "string",
+            "title": "Route Id"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/LatLng"
+            },
+            "type": "array",
+            "title": "Points"
+          }
+        },
+        "type": "object",
+        "required": [
+          "route_id",
+          "points"
+        ],
+        "title": "RoutePath"
+      },
+      "RouteSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Upstream busRouteId"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Route number shown to riders, e.g. 472"
+          },
+          "type": {
+            "$ref": "#/components/schemas/RouteType"
+          },
+          "start_stop_name": {
+            "type": "string",
+            "title": "Start Stop Name"
+          },
+          "end_stop_name": {
+            "type": "string",
+            "title": "End Stop Name"
+          },
+          "first_bus_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Bus Time",
+            "description": "HH:MM (KST)"
+          },
+          "last_bus_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Bus Time",
+            "description": "HH:MM (KST)"
+          },
+          "interval_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval Min",
+            "description": "Headway in minutes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "type",
+          "start_stop_name",
+          "end_stop_name"
+        ],
+        "title": "RouteSummary"
+      },
+      "RouteType": {
+        "type": "string",
+        "enum": [
+          "airport",
+          "village",
+          "trunk",
+          "branch",
+          "circular",
+          "express",
+          "incheon",
+          "gyeonggi",
+          "other"
+        ],
+        "title": "RouteType"
+      },
+      "Stop": {
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "title": "Seq",
+            "description": "1-based order along the route"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Upstream station id (stId)"
+          },
+          "ars_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ars Id",
+            "description": "5-digit stop number printed at the stop"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LatLng"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "direction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direction",
+            "description": "Heading label, e.g. 'toward X'"
+          },
+          "is_turning_point": {
+            "type": "boolean",
+            "title": "Is Turning Point",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "seq",
+          "id",
+          "name",
+          "position"
+        ],
+        "title": "Stop"
+      },
+      "StopArrivals": {
+        "properties": {
+          "route_id": {
+            "type": "string",
+            "title": "Route Id"
+          },
+          "stop_id": {
+            "type": "string",
+            "title": "Stop Id"
+          },
+          "stop_seq": {
+            "type": "integer",
+            "title": "Stop Seq"
+          },
+          "fetched_at": {
+            "type": "string",
+            "title": "Fetched At"
+          },
+          "first": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Arrival"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "second": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Arrival"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "route_id",
+          "stop_id",
+          "stop_seq",
+          "fetched_at",
+          "first",
+          "second"
+        ],
+        "title": "StopArrivals"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

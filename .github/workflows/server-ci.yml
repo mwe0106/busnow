@@ -1,0 +1,39 @@
+name: server-ci
+
+on:
+  push:
+    branches: [main]
+    paths: ["server/**", "contract/**", ".github/workflows/server-ci.yml"]
+  pull_request:
+    paths: ["server/**", "contract/**", ".github/workflows/server-ci.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - name: Lint
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: Test
+        run: uv run pytest -q
+      - name: Contract is up to date
+        run: |
+          uv run python scripts/export_openapi.py
+          git diff --exit-code ../contract/openapi.json || {
+            echo "::error::contract/openapi.json is stale. Run: uv run python scripts/export_openapi.py"
+            exit 1
+          }
+      - name: Docker image builds
+        run: docker build -t busnow-server .
