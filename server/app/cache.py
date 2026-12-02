@@ -12,8 +12,11 @@ from typing import Any
 
 
 class TtlCache:
-    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+    def __init__(
+        self, clock: Callable[[], float] = time.monotonic, prune_above: int = 1024
+    ) -> None:
         self._clock = clock
+        self._prune_above = prune_above
         self._values: dict[str, tuple[float, Any]] = {}
         self._inflight: dict[str, asyncio.Future[Any]] = {}
 
@@ -39,10 +42,21 @@ class TtlCache:
             raise
         else:
             self._values[key] = (self._clock() + ttl_s, value)
+            if len(self._values) > self._prune_above:
+                self._prune()
             future.set_result(value)
             return value
         finally:
             self._inflight.pop(key, None)
+
+    def _prune(self) -> None:
+        """Drop expired entries so time-slotted keys cannot pile up forever."""
+        now = self._clock()
+        for key in [k for k, (expires, _) in self._values.items() if expires <= now]:
+            del self._values[key]
+
+    def __len__(self) -> int:
+        return len(self._values)
 
     def clear(self) -> None:
         self._values.clear()

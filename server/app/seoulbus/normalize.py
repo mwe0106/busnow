@@ -38,6 +38,7 @@ CONGESTION = {
     "6": Congestion.VERY_CROWDED,
 }
 
+NIGHT_ROUTE_NAME = re.compile(r"^N\d+")
 ETA_PATTERN = re.compile(r"(?:(\d+)분)?\s*(?:(\d+)초)?\s*후")
 STOPS_AWAY_PATTERN = re.compile(r"\[(\d+)번째 전\]")
 
@@ -85,11 +86,19 @@ def clock(value: str | None) -> str | None:
     return f"{digits[:2]}:{digits[2:4]}"
 
 
+def route_type(code: str | None, name: str) -> RouteType:
+    # Upstream has no code for night buses; their names are N + digits (N13, N47 ...).
+    if NIGHT_ROUTE_NAME.match(name):
+        return RouteType.NIGHT
+    return ROUTE_TYPES.get(code or "", RouteType.OTHER)
+
+
 def route_summary(item: Item) -> RouteSummary:
+    name = text(item, "busRouteNm", "busRouteAbrv") or ""
     return RouteSummary(
         id=text(item, "busRouteId") or "",
-        name=text(item, "busRouteNm", "busRouteAbrv") or "",
-        type=ROUTE_TYPES.get(text(item, "routeType") or "", RouteType.OTHER),
+        name=name,
+        type=route_type(text(item, "routeType"), name),
         start_stop_name=text(item, "stStationNm") or "",
         end_stop_name=text(item, "edStationNm") or "",
         first_bus_time=clock(text(item, "firstBusTm")),
@@ -125,21 +134,42 @@ def bus(item: Item) -> Bus:
 
 
 def arrival(item: Item, n: int) -> Arrival | None:
-    """n = 1 for the first approaching bus, 2 for the second."""
+    """n = 1 for the first approaching bus, 2 for the second.
+
+    No message, or a message without a usable eta ("운행종료", "출발대기"), means no arrival.
+    """
     message = text(item, f"arrmsg{n}")
     if message is None:
         return None
     eta = integer(item, f"exps{n}", f"traTime{n}")
     if eta is None:
         eta = eta_from_message(message)
+    if eta is None:
+        return None
     stops_away = STOPS_AWAY_PATTERN.search(message)
+    # reride_Num carries congestion only when rerdie_Div is "4" (upstream spelling).
+    congestion = (
+        CONGESTION.get(text(item, f"reride_Num{n}") or "", Congestion.UNKNOWN)
+        if text(item, f"rerdie_Div{n}") == "4"
+        else Congestion.UNKNOWN
+    )
     return Arrival(
         message=message,
-        eta_seconds=eta,
+        eta_seconds=max(eta, 0),
         stops_away=int(stops_away.group(1)) if stops_away else None,
         plate_no=text(item, f"plainNo{n}"),
         is_last_bus=flag(item, f"isLast{n}"),
+        vehicle_id=text(item, f"vehId{n}"),
+        congestion=congestion,
+        low_floor=text(item, f"busType{n}") == "1",
     )
+
+
+def arrivals(item: Item) -> tuple[Arrival | None, Arrival | None]:
+    """(first, second), with second pulled forward when first has no usable eta."""
+    found = [a for a in (arrival(item, 1), arrival(item, 2)) if a is not None]
+    found += [None, None]
+    return found[0], found[1]
 
 
 def eta_from_message(message: str) -> int | None:

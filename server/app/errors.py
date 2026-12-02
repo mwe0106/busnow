@@ -1,11 +1,9 @@
-from fastapi import Request
-from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class ErrorBody(BaseModel):
-    code: str
-    message: str
+    code: str = Field(description="Stable machine-readable error code, e.g. NOT_FOUND")
+    message: str = Field(description="One-line English developer message. Never shown to users")
 
 
 class ApiError(Exception):
@@ -16,12 +14,32 @@ class ApiError(Exception):
 
     def __init__(self, message: str) -> None:
         super().__init__(message)
-        self.message = message
+        self.message = message[:200]
 
 
 class NotFound(ApiError):
     status_code = 404
     code = "NOT_FOUND"
+
+
+class ValidationFailed(ApiError):
+    status_code = 422
+    code = "VALIDATION_ERROR"
+
+
+class PayloadTooLarge(ApiError):
+    status_code = 413
+    code = "PAYLOAD_TOO_LARGE"
+
+
+class MethodNotAllowed(ApiError):
+    status_code = 405
+    code = "METHOD_NOT_ALLOWED"
+
+
+class InternalError(ApiError):
+    status_code = 500
+    code = "INTERNAL"
 
 
 class UpstreamAuth(ApiError):
@@ -48,7 +66,26 @@ class ReplayMiss(ApiError):
     code = "REPLAY_MISS"
 
 
-async def api_error_handler(_: Request, exc: Exception) -> JSONResponse:
-    assert isinstance(exc, ApiError)
-    body = ErrorBody(code=exc.code, message=exc.message)
-    return JSONResponse(status_code=exc.status_code, content=body.model_dump())
+class AlertTooSoon(ApiError):
+    status_code = 409
+    code = "ALERT_TOO_SOON"
+
+
+class AlertNotInService(ApiError):
+    status_code = 409
+    code = "ALERT_NOT_IN_SERVICE"
+
+
+class AlertLimit(ApiError):
+    status_code = 409
+    code = "ALERT_LIMIT"
+
+
+class AlertDuplicate(ApiError):
+    status_code = 409
+    code = "ALERT_DUPLICATE"
+
+
+class AlertCapacity(ApiError):
+    status_code = 503
+    code = "ALERT_CAPACITY"
