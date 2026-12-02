@@ -4,7 +4,7 @@ import re
 
 from pydantic_core import PydanticCustomError
 
-NUMERIC_ID_PATTERN = r"^\d{1,12}$"
+NUMERIC_ID_PATTERN = r"^[0-9]{1,12}$"  # ASCII only: \d also matches full-width digits
 UUID_V4_PATTERN = r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
 SEARCH_QUERY_PATTERN = r"^[0-9A-Za-z가-힣ㄱ-ㅎㅏ-ㅣ-]{1,20}$"
 

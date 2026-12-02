@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "BusNow API",
-    "summary": "Seoul city bus routes, realtime positions and arrivals for the BusNow app",
-    "version": "0.1.0"
+    "summary": "Seoul city bus routes, realtime positions, arrivals and arrival alerts",
+    "version": "0.2.0"
   },
   "paths": {
     "/health": {
@@ -43,8 +43,10 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 20,
+              "description": "Route number, partial match. Trimmed, then must match ^[0-9A-Za-z가-힣ㄱ-ㅎㅏ-ㅣ-]{1,20}$",
               "title": "Q"
-            }
+            },
+            "description": "Route number, partial match. Trimmed, then must match ^[0-9A-Za-z가-힣ㄱ-ㅎㅏ-ㅣ-]{1,20}$"
           }
         ],
         "responses": {
@@ -62,8 +64,8 @@
               }
             }
           },
-          "404": {
-            "description": "Route or stop not found",
+          "422": {
+            "description": "VALIDATION_ERROR: malformed path, query or body",
             "content": {
               "application/json": {
                 "schema": {
@@ -88,16 +90,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -119,11 +111,11 @@
             "required": true,
             "schema": {
               "type": "string",
-              "pattern": "^\\d{1,12}$",
-              "description": "busRouteId",
+              "pattern": "^[0-9]{1,12}$",
+              "description": "Route id (busRouteId), ASCII digits",
               "title": "Route Id"
             },
-            "description": "busRouteId"
+            "description": "Route id (busRouteId), ASCII digits"
           }
         ],
         "responses": {
@@ -138,7 +130,17 @@
             }
           },
           "404": {
-            "description": "Route or stop not found",
+            "description": "NOT_FOUND: route or stop not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR: malformed path, query or body",
             "content": {
               "application/json": {
                 "schema": {
@@ -163,16 +165,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -194,11 +186,11 @@
             "required": true,
             "schema": {
               "type": "string",
-              "pattern": "^\\d{1,12}$",
-              "description": "busRouteId",
+              "pattern": "^[0-9]{1,12}$",
+              "description": "Route id (busRouteId), ASCII digits",
               "title": "Route Id"
             },
-            "description": "busRouteId"
+            "description": "Route id (busRouteId), ASCII digits"
           }
         ],
         "responses": {
@@ -213,7 +205,17 @@
             }
           },
           "404": {
-            "description": "Route or stop not found",
+            "description": "NOT_FOUND: route or stop not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR: malformed path, query or body",
             "content": {
               "application/json": {
                 "schema": {
@@ -238,16 +240,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -269,11 +261,11 @@
             "required": true,
             "schema": {
               "type": "string",
-              "pattern": "^\\d{1,12}$",
-              "description": "busRouteId",
+              "pattern": "^[0-9]{1,12}$",
+              "description": "Route id (busRouteId), ASCII digits",
               "title": "Route Id"
             },
-            "description": "busRouteId"
+            "description": "Route id (busRouteId), ASCII digits"
           }
         ],
         "responses": {
@@ -288,7 +280,17 @@
             }
           },
           "404": {
-            "description": "Route or stop not found",
+            "description": "NOT_FOUND: route or stop not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR: malformed path, query or body",
             "content": {
               "application/json": {
                 "schema": {
@@ -316,16 +318,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
           }
         }
       }
@@ -344,11 +336,11 @@
             "required": true,
             "schema": {
               "type": "string",
-              "pattern": "^\\d{1,12}$",
-              "description": "busRouteId",
+              "pattern": "^[0-9]{1,12}$",
+              "description": "Route id (busRouteId), ASCII digits",
               "title": "Route Id"
             },
-            "description": "busRouteId"
+            "description": "Route id (busRouteId), ASCII digits"
           },
           {
             "name": "stop_id",
@@ -356,11 +348,11 @@
             "required": true,
             "schema": {
               "type": "string",
-              "pattern": "^\\d{1,12}$",
-              "description": "stId",
+              "pattern": "^[0-9]{1,12}$",
+              "description": "Stop id (stId)",
               "title": "Stop Id"
             },
-            "description": "stId"
+            "description": "Stop id (stId)"
           },
           {
             "name": "seq",
@@ -388,7 +380,17 @@
             }
           },
           "404": {
-            "description": "Route or stop not found",
+            "description": "NOT_FOUND: route or stop not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR: malformed path, query or body",
             "content": {
               "application/json": {
                 "schema": {
@@ -416,13 +418,262 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
+          }
+        }
+      }
+    },
+    "/alerts": {
+      "post": {
+        "tags": [
+          "alerts"
+        ],
+        "summary": "Create Alert",
+        "operationId": "create_alert_alerts_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlertCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/Alert"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: route, or stop at that seq",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ALERT_DUPLICATE, ALERT_LIMIT, ALERT_NOT_IN_SERVICE or ALERT_TOO_SOON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE: body over 1024 bytes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR: malformed path, query or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "UPSTREAM_AUTH or UPSTREAM_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ALERT_CAPACITY, UPSTREAM_QUOTA or REPLAY_MISS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "alerts"
+        ],
+        "summary": "List Alerts",
+        "operationId": "list_alerts_alerts_get",
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "description": "Device id (UUID v4) that owns the alerts",
+              "title": "Device Id"
+            },
+            "description": "Device id (UUID v4) that owns the alerts"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR: malformed path, query or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/alerts/{alert_id}": {
+      "get": {
+        "tags": [
+          "alerts"
+        ],
+        "summary": "Get Alert",
+        "operationId": "get_alert_alerts__alert_id__get",
+        "parameters": [
+          {
+            "name": "alert_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "description": "Alert id (UUID v4)",
+              "title": "Alert Id"
+            },
+            "description": "Alert id (UUID v4)"
+          },
+          {
+            "name": "device_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "description": "Device id (UUID v4) that owns the alerts",
+              "title": "Device Id"
+            },
+            "description": "Device id (UUID v4) that owns the alerts"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Alert"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: no such alert for this device",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR: malformed path, query or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "alerts"
+        ],
+        "summary": "Cancel Alert",
+        "operationId": "cancel_alert_alerts__alert_id__delete",
+        "parameters": [
+          {
+            "name": "alert_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "description": "Alert id (UUID v4)",
+              "title": "Alert Id"
+            },
+            "description": "Alert id (UUID v4)"
+          },
+          {
+            "name": "device_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "description": "Device id (UUID v4) that owns the alerts",
+              "title": "Device Id"
+            },
+            "description": "Device id (UUID v4) that owns the alerts"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "NOT_FOUND: no such alert for this device",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR: malformed path, query or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -433,12 +684,204 @@
   },
   "components": {
     "schemas": {
+      "Alert": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "UUID v4"
+          },
+          "route_id": {
+            "type": "string",
+            "title": "Route Id"
+          },
+          "route_name": {
+            "type": "string",
+            "title": "Route Name"
+          },
+          "stop_id": {
+            "type": "string",
+            "title": "Stop Id"
+          },
+          "stop_seq": {
+            "type": "integer",
+            "title": "Stop Seq"
+          },
+          "stop_name": {
+            "type": "string",
+            "title": "Stop Name"
+          },
+          "ars_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ars Id"
+          },
+          "minutes_before": {
+            "type": "integer",
+            "title": "Minutes Before"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AlertStatus"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "expires_at": {
+            "type": "string",
+            "title": "Expires At"
+          },
+          "triggered_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Triggered At"
+          },
+          "cancelled_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled At"
+          },
+          "last_eta_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Eta Seconds",
+            "description": "First bus eta at the last evaluation (at registration in the POST response)"
+          },
+          "last_checked_at": {
+            "type": "string",
+            "title": "Last Checked At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "route_id",
+          "route_name",
+          "stop_id",
+          "stop_seq",
+          "stop_name",
+          "ars_id",
+          "minutes_before",
+          "status",
+          "created_at",
+          "expires_at",
+          "triggered_at",
+          "cancelled_at",
+          "last_eta_seconds",
+          "last_checked_at"
+        ],
+        "title": "Alert"
+      },
+      "AlertCreate": {
+        "properties": {
+          "device_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "title": "Device Id",
+            "description": "Random UUID v4 per install"
+          },
+          "route_id": {
+            "type": "string",
+            "pattern": "^[0-9]{1,12}$",
+            "title": "Route Id"
+          },
+          "stop_id": {
+            "type": "string",
+            "pattern": "^[0-9]{1,12}$",
+            "title": "Stop Id"
+          },
+          "stop_seq": {
+            "type": "integer",
+            "maximum": 500.0,
+            "minimum": 1.0,
+            "title": "Stop Seq"
+          },
+          "minutes_before": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 1.0,
+            "title": "Minutes Before"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "device_id",
+          "route_id",
+          "stop_id",
+          "stop_seq",
+          "minutes_before"
+        ],
+        "title": "AlertCreate",
+        "description": "Request body of POST /alerts. Unknown fields are rejected; integers must be JSON ints."
+      },
+      "AlertList": {
+        "properties": {
+          "device_id_hint": {
+            "type": "string",
+            "title": "Device Id Hint",
+            "description": "First 8 characters of the device id"
+          },
+          "fetched_at": {
+            "type": "string",
+            "title": "Fetched At"
+          },
+          "alerts": {
+            "items": {
+              "$ref": "#/components/schemas/Alert"
+            },
+            "type": "array",
+            "title": "Alerts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "device_id_hint",
+          "fetched_at",
+          "alerts"
+        ],
+        "title": "AlertList"
+      },
+      "AlertStatus": {
+        "type": "string",
+        "enum": [
+          "active",
+          "triggered",
+          "expired",
+          "cancelled"
+        ],
+        "title": "AlertStatus"
+      },
       "Arrival": {
         "properties": {
           "message": {
             "type": "string",
             "title": "Message",
-            "description": "Upstream text, e.g. '3분12초후[2번째 전]'"
+            "description": "Upstream Korean text, e.g. '3분12초후[2번째 전]'. Compatibility only, do not display"
           },
           "eta_seconds": {
             "anyOf": [
@@ -476,6 +919,27 @@
           "is_last_bus": {
             "type": "boolean",
             "title": "Is Last Bus"
+          },
+          "vehicle_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Id",
+            "description": "Matches Bus.vehicle_id when known"
+          },
+          "congestion": {
+            "$ref": "#/components/schemas/Congestion",
+            "default": "unknown"
+          },
+          "low_floor": {
+            "type": "boolean",
+            "title": "Low Floor",
+            "default": false
           }
         },
         "type": "object",
@@ -484,7 +948,10 @@
           "eta_seconds",
           "stops_away",
           "plate_no",
-          "is_last_bus"
+          "is_last_bus",
+          "vehicle_id",
+          "congestion",
+          "low_floor"
         ],
         "title": "Arrival"
       },
@@ -565,11 +1032,13 @@
         "properties": {
           "code": {
             "type": "string",
-            "title": "Code"
+            "title": "Code",
+            "description": "Stable machine-readable error code, e.g. NOT_FOUND"
           },
           "message": {
             "type": "string",
-            "title": "Message"
+            "title": "Message",
+            "description": "One-line English developer message. Never shown to users"
           }
         },
         "type": "object",
@@ -579,19 +1048,6 @@
         ],
         "title": "ErrorBody"
       },
-      "HTTPValidationError": {
-        "properties": {
-          "detail": {
-            "items": {
-              "$ref": "#/components/schemas/ValidationError"
-            },
-            "type": "array",
-            "title": "Detail"
-          }
-        },
-        "type": "object",
-        "title": "HTTPValidationError"
-      },
       "Health": {
         "properties": {
           "status": {
@@ -600,7 +1056,8 @@
           },
           "mode": {
             "type": "string",
-            "title": "Mode"
+            "title": "Mode",
+            "description": "live | record | replay | dummy"
           },
           "usage_day": {
             "type": "string",
@@ -616,6 +1073,11 @@
           "daily_quota_per_operation": {
             "type": "integer",
             "title": "Daily Quota Per Operation"
+          },
+          "server_time": {
+            "type": "string",
+            "title": "Server Time",
+            "description": "Server clock (the injected clock in dummy mode)"
           }
         },
         "type": "object",
@@ -624,7 +1086,8 @@
           "mode",
           "usage_day",
           "upstream_calls",
-          "daily_quota_per_operation"
+          "daily_quota_per_operation",
+          "server_time"
         ],
         "title": "Health"
       },
@@ -655,7 +1118,11 @@
           "fetched_at": {
             "type": "string",
             "title": "Fetched At",
-            "description": "ISO 8601, when the server fetched this from upstream"
+            "description": "ISO 8601, when the server produced this data"
+          },
+          "service_status": {
+            "$ref": "#/components/schemas/ServiceStatus",
+            "default": "unknown"
           },
           "buses": {
             "items": {
@@ -669,6 +1136,7 @@
         "required": [
           "route_id",
           "fetched_at",
+          "service_status",
           "buses"
         ],
         "title": "RouteBuses"
@@ -759,7 +1227,7 @@
               }
             ],
             "title": "Last Bus Time",
-            "description": "HH:MM (KST)"
+            "description": "HH:MM (KST). Earlier than first_bus_time means the next day"
           },
           "interval_min": {
             "anyOf": [
@@ -780,7 +1248,10 @@
           "name",
           "type",
           "start_stop_name",
-          "end_stop_name"
+          "end_stop_name",
+          "first_bus_time",
+          "last_bus_time",
+          "interval_min"
         ],
         "title": "RouteSummary"
       },
@@ -793,11 +1264,21 @@
           "branch",
           "circular",
           "express",
+          "night",
           "incheon",
           "gyeonggi",
           "other"
         ],
         "title": "RouteType"
+      },
+      "ServiceStatus": {
+        "type": "string",
+        "enum": [
+          "running",
+          "ended",
+          "unknown"
+        ],
+        "title": "ServiceStatus"
       },
       "Stop": {
         "properties": {
@@ -847,7 +1328,7 @@
               }
             ],
             "title": "Direction",
-            "description": "Heading label, e.g. 'toward X'"
+            "description": "Name of the place the bus heads toward from this stop"
           },
           "is_turning_point": {
             "type": "boolean",
@@ -859,8 +1340,11 @@
         "required": [
           "seq",
           "id",
+          "ars_id",
           "name",
-          "position"
+          "position",
+          "direction",
+          "is_turning_point"
         ],
         "title": "Stop"
       },
@@ -882,6 +1366,10 @@
             "type": "string",
             "title": "Fetched At"
           },
+          "service_status": {
+            "$ref": "#/components/schemas/ServiceStatus",
+            "default": "unknown"
+          },
           "first": {
             "anyOf": [
               {
@@ -900,7 +1388,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Always null when first is null"
           }
         },
         "type": "object",
@@ -909,50 +1398,11 @@
           "stop_id",
           "stop_seq",
           "fetched_at",
+          "service_status",
           "first",
           "second"
         ],
         "title": "StopArrivals"
-      },
-      "ValidationError": {
-        "properties": {
-          "loc": {
-            "items": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "integer"
-                }
-              ]
-            },
-            "type": "array",
-            "title": "Location"
-          },
-          "msg": {
-            "type": "string",
-            "title": "Message"
-          },
-          "type": {
-            "type": "string",
-            "title": "Error Type"
-          },
-          "input": {
-            "title": "Input"
-          },
-          "ctx": {
-            "type": "object",
-            "title": "Context"
-          }
-        },
-        "type": "object",
-        "required": [
-          "loc",
-          "msg",
-          "type"
-        ],
-        "title": "ValidationError"
       }
     }
   }

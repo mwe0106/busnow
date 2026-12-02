@@ -4,7 +4,7 @@ from typing import Any
 
 from app.cache import TtlCache
 from app.clock import Clock, iso_kst
-from app.config import Mode, Settings
+from app.config import Settings
 from app.errors import ApiError, NotFound
 from app.schemas import (
     RouteBuses,
@@ -103,7 +103,3 @@ class SeoulBusSource:
         return timetable_status(
             self._clock.now(), route.first_bus_time, route.last_bus_time, has_buses=False
         )
-
-
-def is_real_data_mode(mode: Mode) -> bool:
-    return mode in (Mode.LIVE, Mode.RECORD, Mode.REPLAY)

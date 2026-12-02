@@ -6,12 +6,15 @@ hand-written ones so they do not depend on what a recording happened to capture.
 
 import json
 from collections.abc import AsyncIterator
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 
+from app.alerts.store import AlertRecord
+from app.clock import KST, FixedClock
 from app.config import Mode, Settings
 from app.main import create_app
 from app.seoulbus.fixtures import FixtureStore
@@ -139,4 +142,48 @@ async def api(fixture_dir: Path) -> AsyncIterator[httpx.AsyncClient]:
         app.router.lifespan_context(app),
         httpx.AsyncClient(transport=transport, base_url="http://test") as client,
     ):
+        yield client
+
+
+# --- dummy mode ---------------------------------------------------------------------------------
+
+SNAPSHOT = datetime(2026, 12, 3, 8, 10, tzinfo=KST)  # reference time of 02 §5-6
+DEVICE = "5f0c2a8e-1b7d-4c3e-9a61-2d8f4b7e0c19"
+OTHER_DEVICE = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+
+
+class RecordingNotifier:
+    def __init__(self) -> None:
+        self.sent: list[str] = []
+
+    async def send(self, alert: AlertRecord) -> None:
+        self.sent.append(alert.id)
+
+
+@pytest.fixture
+def clock() -> FixedClock:
+    return FixedClock(SNAPSHOT)
+
+
+@pytest.fixture
+def notifier() -> RecordingNotifier:
+    return RecordingNotifier()
+
+
+@pytest.fixture
+def dummy_settings() -> Settings:
+    return Settings(mode=Mode.DUMMY, alert_tick_s=0)
+
+
+@pytest.fixture
+async def dummy_app(dummy_settings, clock, notifier):
+    app = create_app(dummy_settings, clock=clock, notifier=notifier)
+    async with app.router.lifespan_context(app):
+        yield app
+
+
+@pytest.fixture
+async def dummy_api(dummy_app) -> AsyncIterator[httpx.AsyncClient]:
+    transport = httpx.ASGITransport(app=dummy_app, raise_app_exceptions=False)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         yield client

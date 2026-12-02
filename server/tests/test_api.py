@@ -59,6 +59,11 @@ async def test_arrivals(api):
     assert body["first"]["stops_away"] == 2
     assert body["second"]["eta_seconds"] == 0
     assert body["second"]["is_last_bus"] is True
+    # Fields added in 0.2.0 fall back to defaults when upstream does not send them.
+    assert body["first"]["vehicle_id"] is None
+    assert body["first"]["congestion"] == "unknown"
+    assert body["first"]["low_floor"] is False
+    assert body["service_status"] == "running"
 
 
 async def test_replay_miss_is_503(api):
@@ -70,9 +75,17 @@ async def test_replay_miss_is_503(api):
 async def test_route_id_must_be_numeric(api):
     response = await api.get("/routes/abc/buses")
     assert response.status_code == 422
+    assert response.json()["code"] == "VALIDATION_ERROR"
 
 
 async def test_health_reports_mode(api):
     body = (await api.get("/health")).json()
     assert body["mode"] == "replay"
     assert body["daily_quota_per_operation"] == 1000
+    assert body["server_time"].endswith("+09:00")
+
+
+async def test_buses_report_service_status(api):
+    body = (await api.get(f"/routes/{ROUTE_ID}/buses")).json()
+    assert body["service_status"] == "running"
+    assert body["fetched_at"].endswith("+09:00")

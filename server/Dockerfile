@@ -11,7 +11,9 @@ RUN uv sync --frozen --no-dev
 COPY app ./app
 COPY fixtures ./fixtures
 
-# Live by default in a deployed container. Set BUSNOW_MODE=replay to serve recorded data only.
-ENV BUSNOW_MODE=live PORT=8000
+# V1 ships with dummy data (no keys needed). For real data set BUSNOW_MODE=live and
+# BUSNOW_SERVICE_KEY at deploy time; never bake the key into the image.
+# Access logs stay on: app.log_safety masks device_id (and serviceKey) in every logged URL.
+ENV BUSNOW_MODE=dummy PORT=8000
 EXPOSE 8000
 CMD ["sh", "-c", "/srv/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port ${PORT}"]

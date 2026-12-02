@@ -16,12 +16,12 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import quote, unquote, urlencode
 
 import httpx
 
 from app.config import Mode, Settings
-from app.errors import ReplayMiss, UpstreamAuth, UpstreamQuota, UpstreamUnavailable
+from app.errors import ApiError, ReplayMiss, UpstreamAuth, UpstreamQuota, UpstreamUnavailable
 from app.seoulbus.fixtures import FixtureStore
 
 KST = timedelta(hours=9)
@@ -63,7 +63,18 @@ class SeoulBusClient:
         self.usage = UsageCounter()
 
     async def items(self, operation: str, **params: str) -> list[dict[str, Any]]:
-        """Call `operation` (e.g. "busRouteInfo/getBusRouteList") and return its item list."""
+        """Call `operation` (e.g. "busRouteInfo/getBusRouteList") and return its item list.
+
+        Error messages never carry the request URL or the service key (they reach API responses
+        and logs), even when the upstream echoes the key back in its error body.
+        """
+        try:
+            return await self._items(operation, params)
+        except ApiError as exc:
+            exc.message = redact_key(exc.message, self._settings.service_key)
+            raise
+
+    async def _items(self, operation: str, params: dict[str, str]) -> list[dict[str, Any]]:
         mode = self._settings.mode
         if mode is Mode.REPLAY:
             recorded = self._fixtures.load(operation, params)
@@ -90,8 +101,20 @@ class SeoulBusClient:
         try:
             response = await self._http.get(url, timeout=self._settings.upstream_timeout_s)
         except httpx.HTTPError as exc:
-            raise UpstreamUnavailable(f"{operation}: {type(exc).__name__}") from exc
+            # `from None`: the chained httpx error would carry the URL, which holds the key.
+            raise UpstreamUnavailable(f"{operation}: {type(exc).__name__}") from None
         return response.status_code, response.text
+
+
+def redact_key(text: str, key: str) -> str:
+    """Remove every spelling of the service key from `text`."""
+    if not key:
+        return text
+    spellings = {key, quote(key, safe=""), unquote(key), quote(unquote(key), safe="")}
+    for spelling in sorted(spellings, key=len, reverse=True):
+        if len(spelling) >= 4:
+            text = text.replace(spelling, "[redacted]")
+    return text
 
 
 def parse_body(status: int, body: str) -> list[dict[str, Any]]:

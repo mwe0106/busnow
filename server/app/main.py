@@ -1,107 +1,93 @@
+"""App assembly: settings, clock, data source, services, middleware, routers, lifespan."""
+
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Annotated
 
 import httpx
-from fastapi import Depends, FastAPI, Path, Query, Request
+from fastapi import FastAPI
 
+from app.alerts.notifier import LogNotifier, Notifier
+from app.alerts.service import AlertService, cancel_task
+from app.alerts.store import AlertStore
 from app.cache import TtlCache
-from app.config import Settings, get_settings
-from app.errors import ApiError, ErrorBody, api_error_handler
-from app.schemas import (
-    Health,
-    RouteBuses,
-    RouteDetail,
-    RoutePath,
-    RouteSummary,
-    StopArrivals,
-)
-from app.seoulbus.client import SeoulBusClient
+from app.clock import Clock, ShiftedClock, SystemClock
+from app.config import Mode, Settings, get_settings
+from app.error_handlers import install_error_handlers
+from app.log_safety import install_log_filters
+from app.middleware import BodySizeLimitMiddleware, DummyLatencyMiddleware, Sleep, StartupTimer
+from app.routers import alerts, meta, routes
 from app.service import BusService
-
-ERRORS = {
-    404: {"model": ErrorBody, "description": "Route or stop not found"},
-    502: {"model": ErrorBody, "description": "UPSTREAM_AUTH or UPSTREAM_UNAVAILABLE"},
-    503: {"model": ErrorBody, "description": "UPSTREAM_QUOTA or REPLAY_MISS"},
-}
-
-RouteId = Annotated[str, Path(pattern=r"^\d{1,12}$", description="busRouteId")]
-StopId = Annotated[str, Path(pattern=r"^\d{1,12}$", description="stId")]
+from app.sources.factory import build_source
 
 
-def create_app(settings: Settings | None = None, http: httpx.AsyncClient | None = None) -> FastAPI:
+def default_clock(settings: Settings) -> Clock:
+    if settings.mode is Mode.DUMMY and settings.dummy_now is not None:
+        return ShiftedClock(settings.dummy_now, frozen=settings.dummy_clock == "frozen")
+    return SystemClock()
+
+
+def create_app(
+    settings: Settings | None = None,
+    http: httpx.AsyncClient | None = None,
+    *,
+    clock: Clock | None = None,
+    notifier: Notifier | None = None,
+    alert_store: AlertStore | None = None,
+    sleep: Sleep = asyncio.sleep,
+) -> FastAPI:
     settings = settings or get_settings()
+    clock = clock or default_clock(settings)
+    store = alert_store if alert_store is not None else AlertStore()
+    timer = StartupTimer()
+    install_log_filters()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        client_http = http or httpx.AsyncClient()
-        client = SeoulBusClient(settings, client_http)
-        app.state.client = client
-        app.state.service = BusService(settings, client, TtlCache())
+        install_log_filters()  # again, in case the server reconfigured logging
+        timer.reset()
+        owned_http = None
+        if settings.mode is not Mode.DUMMY and http is None:
+            owned_http = httpx.AsyncClient()
+        source = build_source(settings, clock, http or owned_http)
+        bus_service = BusService(settings, source, TtlCache())
+        app.state.bus_service = bus_service
+        app.state.alert_service = AlertService(
+            settings, store, bus_service, source, clock, notifier or LogNotifier()
+        )
+        loop = None
+        if settings.alert_tick_s > 0:
+            loop = asyncio.create_task(app.state.alert_service.run_forever(settings.alert_tick_s))
         try:
             yield
         finally:
-            if http is None:
-                await client_http.aclose()
+            await cancel_task(loop)
+            if owned_http is not None:
+                await owned_http.aclose()
 
     app = FastAPI(
         title="BusNow API",
-        version="0.1.0",
-        summary="Seoul city bus routes, realtime positions and arrivals for the BusNow app",
+        version="0.2.0",
+        summary="Seoul city bus routes, realtime positions, arrivals and arrival alerts",
         lifespan=lifespan,
     )
-    app.add_exception_handler(ApiError, api_error_handler)
+    app.state.settings = settings
+    app.state.clock = clock
+    install_error_handlers(app)
+    app.include_router(meta.router)
+    app.include_router(routes.router)
+    app.include_router(alerts.router)
 
-    def service(request: Request) -> BusService:
-        return request.app.state.service
-
-    Service = Annotated[BusService, Depends(service)]
-
-    @app.get("/health", response_model=Health, tags=["meta"])
-    async def health(request: Request) -> Health:
-        usage = request.app.state.client.usage.snapshot()
-        return Health(
-            status="ok",
-            mode=settings.mode.value,
-            usage_day=usage["day"],
-            upstream_calls=usage["calls"],
-            daily_quota_per_operation=settings.daily_quota_per_operation,
+    # Added last = outermost: the size limit runs before anything else reads the body.
+    if settings.mode is Mode.DUMMY and (settings.dummy_warmup_s or settings.dummy_delay_ms):
+        app.add_middleware(
+            DummyLatencyMiddleware,
+            warmup_s=settings.dummy_warmup_s,
+            delay_ms=settings.dummy_delay_ms,
+            elapsed=timer,
+            sleep=sleep,
         )
-
-    @app.get("/routes", response_model=list[RouteSummary], responses=ERRORS, tags=["routes"])
-    async def search_routes(
-        svc: Service, q: Annotated[str, Query(min_length=1, max_length=20)]
-    ) -> list[RouteSummary]:
-        return await svc.search_routes(q)
-
-    @app.get("/routes/{route_id}", response_model=RouteDetail, responses=ERRORS, tags=["routes"])
-    async def route_detail(svc: Service, route_id: RouteId) -> RouteDetail:
-        return await svc.route_detail(route_id)
-
-    @app.get("/routes/{route_id}/path", response_model=RoutePath, responses=ERRORS, tags=["routes"])
-    async def route_path(svc: Service, route_id: RouteId) -> RoutePath:
-        return await svc.route_path(route_id)
-
-    @app.get(
-        "/routes/{route_id}/buses", response_model=RouteBuses, responses=ERRORS, tags=["realtime"]
-    )
-    async def route_buses(svc: Service, route_id: RouteId) -> RouteBuses:
-        return await svc.route_buses(route_id)
-
-    @app.get(
-        "/routes/{route_id}/stops/{stop_id}/arrivals",
-        response_model=StopArrivals,
-        responses=ERRORS,
-        tags=["realtime"],
-    )
-    async def stop_arrivals(
-        svc: Service,
-        route_id: RouteId,
-        stop_id: StopId,
-        seq: Annotated[int, Query(ge=1, le=500, description="Stop seq on this route")],
-    ) -> StopArrivals:
-        return await svc.stop_arrivals(route_id, stop_id, seq)
-
+    app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_body_bytes)
     return app
 
 
