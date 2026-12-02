@@ -1,7 +1,7 @@
 """Verification stage: path/query validation and the error envelope (06 SEC-01, SEC-02, SEC-05).
 
-Added by the test agent. Product code is not changed here; known deviations are `xfail(strict=True)`
-and listed in docs/07_검증결과.md (F-xx ids in the reasons).
+Added by the test agent. Round 1 marked findings F-B03~F-B06 as `xfail(strict=True)`; after the fix
+round (04 §11) they are ordinary tests that guard the fixes. Findings: docs/07_검증결과.md.
 """
 
 import re

@@ -1,8 +1,8 @@
 """Verification stage: logs, methods, CORS, configuration and inventory.
 
 06 SEC-09·SEC-12 (no key / full device id in logs), SEC-16 (methods), SEC-17 (CORS), SEC-18 (debug,
-hidden routes, docs exposure). Known deviations are `xfail(strict=True)` with the finding id of
-docs/07_검증결과.md.
+hidden routes, docs exposure). F-B02·F-B07·F-B08·F-B09 were `xfail` in round 1; they are fixed
+(04 §11) and the tests now guard the fixes. Findings: docs/07_검증결과.md.
 """
 
 import logging

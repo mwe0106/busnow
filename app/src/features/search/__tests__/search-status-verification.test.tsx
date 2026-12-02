@@ -1,6 +1,6 @@
 /**
- * Verification stage (06 USA-07·09·21): status announcements on S01. Known gaps are `it.failing`
- * with the finding id of docs/07_검증결과.md — they turn red (and must be flipped) once fixed.
+ * Verification stage (06 USA-07·09·21): status announcements on S01. F-F01·F-F02 were `it.failing`
+ * in round 1; they are fixed (05 §15) and these tests now guard the fixes (docs/07_검증결과.md).
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, screen } from '@testing-library/react-native';

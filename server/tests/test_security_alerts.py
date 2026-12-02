@@ -1,8 +1,8 @@
 """Verification stage: alert body strictness, ownership, exposure and abuse limits.
 
 06 SEC-03 (mass assignment), SEC-04 (size boundary), SEC-10 (BOLA), SEC-11 (device id exposure),
-SEC-13 (alert id randomness), SEC-14 (limits). Known deviations are `xfail(strict=True)` with the
-finding id of docs/07_검증결과.md.
+SEC-13 (alert id randomness), SEC-14 (limits). F-B01 was `xfail` in round 1; it is fixed (04 §11)
+and the test now guards the fix. Findings: docs/07_검증결과.md.
 """
 
 import asyncio

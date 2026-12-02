@@ -1,6 +1,6 @@
 /**
  * Verification stage (06 USA-17·19·20·21·24·25·26·32): component-level accessibility checks added by
- * the test agent. Product code is not changed; deviations are `it.failing` with the 07 finding id.
+ * the test agent. No known deviations remain here (round 2); findings are listed in docs/07_검증결과.md.
  */
 import { act, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
