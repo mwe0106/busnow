@@ -297,11 +297,6 @@ async def test_retention_purge_frees_capacity__SEC14(clock):
         assert freed.status_code == 201, freed.text
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="F-B01: cancelled alerts stay counted for 24 h, so ONE device can fill global capacity "
-    "by create→cancel loops (the 5-per-device limit does not bound it)",
-)
 async def test_one_device_cannot_exhaust_global_capacity__SEC14(clock):
     app, transport = await app_client(clock, alert_max_stored=10)
     async with (

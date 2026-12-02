@@ -1,12 +1,12 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Query
-from pydantic import AfterValidator
+from pydantic import AfterValidator, BeforeValidator
 
 from app.deps import BusServiceDep
 from app.routers.common import UPSTREAM_502, UPSTREAM_503, VALIDATION, RouteId, StopId, errors
 from app.schemas import RouteBuses, RouteDetail, RoutePath, RouteSummary, StopArrivals
-from app.validation import SEARCH_QUERY_PATTERN, check_search_query
+from app.validation import SEARCH_QUERY_PATTERN, check_search_query, check_seq_text
 
 router = APIRouter()
 
@@ -68,6 +68,10 @@ async def stop_arrivals(
     svc: BusServiceDep,
     route_id: RouteId,
     stop_id: StopId,
-    seq: Annotated[int, Query(ge=1, le=500, description="Stop seq on this route")],
+    seq: Annotated[
+        int,
+        Query(ge=1, le=500, description="Stop seq on this route"),
+        BeforeValidator(check_seq_text),
+    ],
 ) -> StopArrivals:
     return await svc.stop_arrivals(route_id, stop_id, seq)

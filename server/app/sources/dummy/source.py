@@ -54,7 +54,7 @@ class DummySource:
         network = self._route(route_id)
         stop = network.stop_at(seq)
         if stop is None or stop.stop_id != stop_id:
-            raise NotFound(f"stop {stop_id} is not seq {seq} of route {route_id}")
+            raise NotFound("stop not found on route")
         e = self._epoch()
         self._fail_if_flaky(network, e)
         first, second = simulation.arrivals_at(network, seq, e)
@@ -85,16 +85,14 @@ class DummySource:
     def _route(self, route_id: str) -> RouteNetwork:
         network = self._networks.get(route_id)
         if network is None:
-            raise NotFound(f"route {route_id} not found")
+            raise NotFound("route not found")
         if network.spec.rule is Rule.ERROR_UNAVAILABLE:
-            raise UpstreamUnavailable(f"dummy route {route_id} simulates an upstream outage")
+            raise UpstreamUnavailable("dummy route simulates an upstream outage")
         if network.spec.rule is Rule.ERROR_QUOTA:
-            raise UpstreamQuota(f"dummy route {route_id} simulates an exhausted daily quota")
+            raise UpstreamQuota("dummy route simulates an exhausted daily quota")
         return network
 
     @staticmethod
     def _fail_if_flaky(network: RouteNetwork, e: int) -> None:
         if network.spec.rule is Rule.FLAKY and (e // CACHE_SLOT_SECONDS) % FLAKY_SLOTS == 3:
-            raise UpstreamUnavailable(
-                f"dummy route {network.spec.route_id} simulates an intermittent failure"
-            )
+            raise UpstreamUnavailable("dummy route simulates an intermittent failure")

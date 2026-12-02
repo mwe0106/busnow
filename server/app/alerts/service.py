@@ -64,10 +64,7 @@ class AlertService:
             # 4. the stop is that seq of this route
             stop = next((s for s in detail.stops if s.seq == request.stop_seq), None)
             if stop is None or stop.id != request.stop_id:
-                raise NotFound(
-                    f"stop {request.stop_id} is not seq {request.stop_seq} "
-                    f"of route {request.route_id}"
-                )
+                raise NotFound("stop not found on route")
             now = self._clock.now()
             self._store.purge(now, self._retention)
             # 5. one active alert per device and stop
@@ -146,6 +143,9 @@ class AlertService:
             alert.status = AlertStatus.CANCELLED
             alert.cancelled_at = now
             alert.ended_at = alert.ended_at or now
+            # F-B01: keep only the newest few cancelled alerts per device so create→cancel
+            # loops cannot fill the global capacity (04 §5-3).
+            self._store.trim_cancelled(device_id, self._settings.alert_max_active_per_device)
 
     # --- evaluation ---
 
@@ -228,7 +228,7 @@ class AlertService:
         alert = self._store.get(alert_id)
         if alert is None or alert.device_id != device_id:
             # Same answer for "missing" and "someone else's" so ids cannot be probed.
-            raise NotFound(f"alert {alert_id} not found")
+            raise NotFound("alert not found")
         return alert
 
 

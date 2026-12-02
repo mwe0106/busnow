@@ -54,6 +54,14 @@ class Settings(BaseSettings):
     # --- HTTP ---
     max_body_bytes: int = 1024
 
+    # --- logging ---
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"  # busnow.*
+
+    @field_validator("log_level", mode="before")
+    @classmethod
+    def _upper_log_level(cls, value: object) -> object:
+        return value.upper() if isinstance(value, str) else value
+
     @field_validator("dummy_warmup_s")
     @classmethod
     def _clamp_warmup(cls, value: float) -> float:

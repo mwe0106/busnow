@@ -88,5 +88,16 @@ class AlertStore:
             del self._alerts[alert_id]
         return len(stale)
 
+    def trim_cancelled(self, device_id: str, keep: int) -> int:
+        """Delete this device's oldest cancelled alerts beyond `keep`. Returns how many."""
+        cancelled = sorted(
+            (a for a in self.for_device(device_id) if a.status is AlertStatus.CANCELLED),
+            key=lambda a: (a.cancelled_at or a.created_at, a.id),
+            reverse=True,
+        )
+        for alert in cancelled[max(keep, 0) :]:
+            del self._alerts[alert.id]
+        return max(len(cancelled) - max(keep, 0), 0)
+
     def clear(self) -> None:
         self._alerts.clear()

@@ -36,7 +36,7 @@ class SeoulBusSource:
     async def route_detail(self, route_id: str) -> RouteDetail:
         info = await self._client.items("busRouteInfo/getRouteInfoItem", busRouteId=route_id)
         if not info:
-            raise NotFound(f"route {route_id} not found")
+            raise NotFound("route not found")
         stations = await self._client.items(
             "busRouteInfo/getStaionsByRouteList", busRouteId=route_id
         )
@@ -47,7 +47,7 @@ class SeoulBusSource:
     async def route_path(self, route_id: str) -> RoutePath:
         items = await self._client.items("busRouteInfo/getRoutePathList", busRouteId=route_id)
         if not items:
-            raise NotFound(f"no path for route {route_id}")
+            raise NotFound("route path not found")
         ordered = sorted(items, key=lambda i: normalize.integer(i, "no") or 0)
         points = [p for p in (normalize.lat_lng(i) for i in ordered) if p is not None]
         return RoutePath(route_id=route_id, points=points)

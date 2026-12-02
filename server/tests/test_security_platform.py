@@ -59,12 +59,6 @@ async def test_full_flow_logs_have_no_full_device_id_or_key__SEC09_SEC12(clock, 
     )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="F-B07: an unhandled exception's text is logged verbatim (busnow.errors), so a "
-    "device id "
-    "inside an exception message reaches the log; no RedactingFilter on busnow.* loggers",
-)
 async def test_unhandled_error_log_is_redacted__SEC12(dummy_app, dummy_api, caplog):
     caplog.set_level(logging.DEBUG)
 
@@ -100,12 +94,6 @@ def test_access_log_masks_device_id_query__SEC12(target):
     assert "device_id=5f0c2a8e..." in line
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="F-B02: a percent-encoded key (device%5Fid=) is accepted by the API but not "
-    "masked in the "
-    "access log",
-)
 def test_access_log_masks_percent_encoded_key__SEC12():
     record = access_record(f"/alerts?device%5Fid={DEVICE}")
     RedactingFilter().filter(record)
@@ -159,11 +147,6 @@ async def test_method_not_allowed_on_shared_paths__SEC16(dummy_api, method, path
     assert response.json()["code"] == "METHOD_NOT_ALLOWED"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="F-B09 (낮음): on paths with two routes the Allow header lists only the first route's "
-    "method (/alerts → 'POST', /alerts/{id} → 'GET')",
-)
 @pytest.mark.parametrize(
     ("path", "allow"), [(f"/alerts/{DEVICE}", {"GET", "DELETE"}), ("/alerts", {"GET", "POST"})]
 )
@@ -222,9 +205,6 @@ async def test_search_results_capped_at_50__SEC15(dummy_app, dummy_api):
     assert len(listing.json()["alerts"]) <= 50
 
 
-@pytest.mark.xfail(
-    strict=True, reason="F-B08 (낮음, 권고): X-Content-Type-Options: nosniff is not set"
-)
 async def test_nosniff_header__SEC18(dummy_api):
     response = await dummy_api.get("/health")
     assert response.headers.get("x-content-type-options") == "nosniff"

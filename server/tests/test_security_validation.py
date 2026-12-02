@@ -84,10 +84,6 @@ async def test_very_long_path_is_422_not_500__SEC01(dummy_api):
     assert_envelope(response)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="F-B03: a trailing slash answers 307 with an empty body and a Location built from Host",
-)
 async def test_trailing_slash_is_not_found_envelope__SEC01(dummy_api):
     response = await dummy_api.get("/routes/", headers={"host": "evil.example"})
     assert response.status_code == 404
@@ -142,11 +138,6 @@ async def test_query_seq_rejected__SEC02(dummy_api, seq):
     assert assert_envelope(response)["message"].startswith("seq: ")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="F-B06: lax int parsing accepts '1_0' as 10 (also '+10', ' 10', '10.0'); "
-    "range still holds",
-)
 @pytest.mark.parametrize("seq", ["1_0", "%2B10", "%2010", "10.0"])
 async def test_query_seq_only_canonical_digits__SEC02(dummy_api, seq):
     response = await dummy_api.get(f"/routes/{R472}/stops/{STOP}/arrivals?seq={seq}")
@@ -212,10 +203,6 @@ async def test_every_error_uses_the_envelope__SEC05(dummy_api, method, path, con
     assert "detail" not in response.json()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="F-B04: invalid-JSON message names a byte offset as the field ('1: invalid JSON')",
-)
 async def test_invalid_json_message_names_body__SEC05(dummy_api):
     response = await dummy_api.post(
         "/alerts", content=b"{bad", headers={"content-type": "application/json"}
@@ -223,10 +210,6 @@ async def test_invalid_json_message_names_body__SEC05(dummy_api):
     assert response.json()["message"] == "body: invalid JSON"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="F-B05: 404 messages echo request ids (04 §6-1: message has no input values)",
-)
 @pytest.mark.parametrize(
     "path",
     [

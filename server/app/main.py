@@ -14,8 +14,14 @@ from app.cache import TtlCache
 from app.clock import Clock, ShiftedClock, SystemClock
 from app.config import Mode, Settings, get_settings
 from app.error_handlers import install_error_handlers
-from app.log_safety import install_log_filters
-from app.middleware import BodySizeLimitMiddleware, DummyLatencyMiddleware, Sleep, StartupTimer
+from app.log_safety import configure_app_logging, install_log_filters
+from app.middleware import (
+    BodySizeLimitMiddleware,
+    DummyLatencyMiddleware,
+    SecurityHeadersMiddleware,
+    Sleep,
+    StartupTimer,
+)
 from app.routers import alerts, meta, routes
 from app.service import BusService
 from app.sources.factory import build_source
@@ -41,10 +47,12 @@ def create_app(
     store = alert_store if alert_store is not None else AlertStore()
     timer = StartupTimer()
     install_log_filters()
+    configure_app_logging(settings.log_level)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         install_log_filters()  # again, in case the server reconfigured logging
+        configure_app_logging(settings.log_level)
         timer.reset()
         owned_http = None
         if settings.mode is not Mode.DUMMY and http is None:
@@ -70,6 +78,8 @@ def create_app(
         version="0.2.0",
         summary="Seoul city bus routes, realtime positions, arrivals and arrival alerts",
         lifespan=lifespan,
+        # No 307 to a Location built from the Host header: `/routes/` is a plain 404 (F-B03).
+        redirect_slashes=False,
     )
     app.state.settings = settings
     app.state.clock = clock
@@ -88,6 +98,7 @@ def create_app(
             sleep=sleep,
         )
     app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_body_bytes)
+    app.add_middleware(SecurityHeadersMiddleware)  # outermost: 413s get the header too
     return app
 
 
