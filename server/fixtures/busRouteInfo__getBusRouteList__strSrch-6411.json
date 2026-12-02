@@ -1,0 +1,8 @@
+{
+  "operation": "busRouteInfo/getBusRouteList",
+  "params": {
+    "strSrch": "6411"
+  },
+  "status": 200,
+  "body": "{\"comMsgHeader\":{\"responseMsgID\":null,\"responseTime\":null,\"errMsg\":null,\"successYN\":null,\"returnCode\":null,\"requestMsgID\":null},\"msgHeader\":{\"headerMsg\":\"정상적으로 처리되었습니다.\",\"headerCd\":\"0\",\"itemCount\":0},\"msgBody\":{\"itemList\":[{\"busRouteId\":\"100100290\",\"busRouteNm\":\"6411\",\"busRouteAbrv\":\"6411\",\"length\":\"54.8\",\"routeType\":\"4\",\"stStationNm\":\"신정동\",\"edStationNm\":\"선릉역\",\"term\":\"12\",\"lastBusYn\":\" \",\"lastBusTm\":\"20261202221500\",\"firstBusTm\":\"20261202034500\",\"lastLowTm\":\"              \",\"firstLowTm\":\"              \",\"corpNm\":\"한남여객  02-6956-7363\"}]}}"
+}
