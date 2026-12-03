@@ -1,0 +1,8 @@
+{
+  "operation": "busRouteInfo/getRouteInfo",
+  "params": {
+    "busRouteId": "100100022"
+  },
+  "status": 200,
+  "body": "{\"comMsgHeader\":{\"errMsg\":null,\"responseMsgID\":null,\"returnCode\":null,\"successYN\":null,\"responseTime\":null,\"requestMsgID\":null},\"msgHeader\":{\"headerMsg\":\"정상적으로 처리되었습니다.\",\"headerCd\":\"0\",\"itemCount\":0},\"msgBody\":{\"itemList\":[{\"busRouteId\":\"100100022\",\"busRouteNm\":\"143\",\"busRouteAbrv\":\"143\",\"length\":\"62.2\",\"routeType\":\"3\",\"stStationNm\":\"정릉\",\"edStationNm\":\"개포동\",\"term\":\"6\",\"lastBusYn\":\" \",\"lastBusTm\":\"20261203221000\",\"firstBusTm\":\"20261203040000\",\"lastLowTm\":\"20190222000000\",\"firstLowTm\":\"20190222000000\",\"corpNm\":\"대진여객  02-941-3451\"}]}}"
+}

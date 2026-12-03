@@ -1,0 +1,8 @@
+{
+  "operation": "busRouteInfo/getRouteInfo",
+  "params": {
+    "busRouteId": "100100075"
+  },
+  "status": 200,
+  "body": "{\"comMsgHeader\":{\"responseMsgID\":null,\"responseTime\":null,\"errMsg\":null,\"successYN\":null,\"returnCode\":null,\"requestMsgID\":null},\"msgHeader\":{\"headerMsg\":\"정상적으로 처리되었습니다.\",\"headerCd\":\"0\",\"itemCount\":0},\"msgBody\":{\"itemList\":[{\"busRouteId\":\"100100075\",\"busRouteNm\":\"472\",\"busRouteAbrv\":\"472\",\"length\":\"39.65\",\"routeType\":\"3\",\"stStationNm\":\"개포동차고지\",\"edStationNm\":\"신촌로타리\",\"term\":\"9\",\"lastBusYn\":\" \",\"lastBusTm\":\"20261203232000\",\"firstBusTm\":\"20261203041000\",\"lastLowTm\":\"20150717000000\",\"firstLowTm\":\"              \",\"corpNm\":\"도선여객  02-574-0101\"}]}}"
+}

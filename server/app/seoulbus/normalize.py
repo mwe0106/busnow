@@ -116,7 +116,9 @@ def stop(item: Item, turning_stop_id: str | None = None) -> Stop:
         name=text(item, "stationNm", "stNm") or "",
         position=lat_lng(item),
         direction=text(item, "direction"),
-        is_turning_point=turning_stop_id is not None and stop_id == turning_stop_id,
+        # Real getStaionByRoute marks the turning stop with transYn=Y; getRouteInfo has no trnstnid.
+        is_turning_point=flag(item, "transYn")
+        or (turning_stop_id is not None and stop_id == turning_stop_id),
     )
 
 
@@ -141,6 +143,9 @@ def arrival(item: Item, n: int) -> Arrival | None:
     message = text(item, f"arrmsg{n}")
     if message is None:
         return None
+    # No such bus: upstream fills vehId with "0" and leaves the plate blank (eta "0").
+    if text(item, f"vehId{n}") == "0":
+        return None
     eta = integer(item, f"exps{n}", f"traTime{n}")
     if eta is None:
         eta = eta_from_message(message)
@@ -159,7 +164,7 @@ def arrival(item: Item, n: int) -> Arrival | None:
         stops_away=int(stops_away.group(1)) if stops_away else None,
         plate_no=text(item, f"plainNo{n}"),
         is_last_bus=flag(item, f"isLast{n}"),
-        vehicle_id=text(item, f"vehId{n}"),
+        vehicle_id=text(item, f"vehId{n}") if text(item, f"vehId{n}") != "0" else None,
         congestion=congestion,
         low_floor=text(item, f"busType{n}") == "1",
     )
