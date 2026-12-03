@@ -104,11 +104,11 @@ UPSTREAM: list[tuple[str, dict[str, str], str]] = [
         ),
     ),
     ("busRouteInfo/getBusRouteList", {"strSrch": "없는노선"}, empty()),
-    ("busRouteInfo/getRouteInfoItem", {"busRouteId": ROUTE_ID}, ok(ROUTE_ITEM)),  # single → dict
-    ("busRouteInfo/getRouteInfoItem", {"busRouteId": "999"}, empty()),
-    ("busRouteInfo/getStaionsByRouteList", {"busRouteId": ROUTE_ID}, ok(list(reversed(STATIONS)))),
+    ("busRouteInfo/getRouteInfo", {"busRouteId": ROUTE_ID}, ok(ROUTE_ITEM)),  # single → dict
+    ("busRouteInfo/getRouteInfo", {"busRouteId": "999"}, empty()),
+    ("busRouteInfo/getStaionByRoute", {"busRouteId": ROUTE_ID}, ok(list(reversed(STATIONS)))),
     (
-        "busRouteInfo/getRoutePathList",
+        "busRouteInfo/getRoutePath",
         {"busRouteId": ROUTE_ID},
         ok(
             [
@@ -117,9 +117,9 @@ UPSTREAM: list[tuple[str, dict[str, str], str]] = [
             ]
         ),
     ),
-    ("buspos/getBusPosByRtidList", {"busRouteId": ROUTE_ID}, ok(POSITIONS)),
+    ("buspos/getBusPosByRtid", {"busRouteId": ROUTE_ID}, ok(POSITIONS)),
     (
-        "arrive/getArrInfoByRouteList",
+        "arrive/getArrInfoByRoute",
         {"stId": STOP_IDS[3], "busRouteId": ROUTE_ID, "ord": "4"},
         ok([ARRIVAL]),
     ),

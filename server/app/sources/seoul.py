@@ -34,18 +34,16 @@ class SeoulBusSource:
         return [normalize.route_summary(i) for i in items]
 
     async def route_detail(self, route_id: str) -> RouteDetail:
-        info = await self._client.items("busRouteInfo/getRouteInfoItem", busRouteId=route_id)
+        info = await self._client.items("busRouteInfo/getRouteInfo", busRouteId=route_id)
         if not info:
             raise NotFound("route not found")
-        stations = await self._client.items(
-            "busRouteInfo/getStaionsByRouteList", busRouteId=route_id
-        )
+        stations = await self._client.items("busRouteInfo/getStaionByRoute", busRouteId=route_id)
         turning = normalize.text(info[0], "trnstnid")
         stops = sorted((normalize.stop(s, turning) for s in stations), key=lambda s: s.seq)
         return RouteDetail(route=normalize.route_summary(info[0]), stops=stops)
 
     async def route_path(self, route_id: str) -> RoutePath:
-        items = await self._client.items("busRouteInfo/getRoutePathList", busRouteId=route_id)
+        items = await self._client.items("busRouteInfo/getRoutePath", busRouteId=route_id)
         if not items:
             raise NotFound("route path not found")
         ordered = sorted(items, key=lambda i: normalize.integer(i, "no") or 0)
@@ -53,7 +51,7 @@ class SeoulBusSource:
         return RoutePath(route_id=route_id, points=points)
 
     async def route_buses(self, route_id: str) -> RouteBuses:
-        items = await self._client.items("buspos/getBusPosByRtidList", busRouteId=route_id)
+        items = await self._client.items("buspos/getBusPosByRtid", busRouteId=route_id)
         buses = sorted((normalize.bus(i) for i in items), key=lambda b: b.stop_seq)
         return RouteBuses(
             route_id=route_id,
@@ -64,7 +62,7 @@ class SeoulBusSource:
 
     async def stop_arrivals(self, route_id: str, stop_id: str, seq: int) -> StopArrivals:
         items = await self._client.items(
-            "arrive/getArrInfoByRouteList", stId=stop_id, busRouteId=route_id, ord=str(seq)
+            "arrive/getArrInfoByRoute", stId=stop_id, busRouteId=route_id, ord=str(seq)
         )
         first, second = normalize.arrivals(items[0] if items else {})
         return StopArrivals(
@@ -88,7 +86,7 @@ class SeoulBusSource:
             return ServiceStatus.RUNNING
 
         async def load() -> RouteSummary | None:
-            info = await self._client.items("busRouteInfo/getRouteInfoItem", busRouteId=route_id)
+            info = await self._client.items("busRouteInfo/getRouteInfo", busRouteId=route_id)
             return normalize.route_summary(info[0]) if info else None
 
         try:

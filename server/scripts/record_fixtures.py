@@ -40,12 +40,10 @@ async def record_route(client: SeoulBusClient, name: str, report: dict[str, str]
         return f"{name}: no exact match among {len(found)} results"
     route_id = normalize.text(exact[0], "busRouteId") or ""
 
-    await attempt(client, report, "busRouteInfo/getRouteInfoItem", busRouteId=route_id)
-    stations = await attempt(
-        client, report, "busRouteInfo/getStaionsByRouteList", busRouteId=route_id
-    )
-    await attempt(client, report, "busRouteInfo/getRoutePathList", busRouteId=route_id)
-    positions = await attempt(client, report, "buspos/getBusPosByRtidList", busRouteId=route_id)
+    await attempt(client, report, "busRouteInfo/getRouteInfo", busRouteId=route_id)
+    stations = await attempt(client, report, "busRouteInfo/getStaionByRoute", busRouteId=route_id)
+    await attempt(client, report, "busRouteInfo/getRoutePath", busRouteId=route_id)
+    positions = await attempt(client, report, "buspos/getBusPosByRtid", busRouteId=route_id)
 
     # Arrivals at stops a couple of stops ahead of running buses, so the fixture has real ETAs.
     by_seq = {normalize.integer(s, "seq"): s for s in stations}
@@ -62,7 +60,7 @@ async def record_route(client: SeoulBusClient, name: str, report: dict[str, str]
             await attempt(
                 client,
                 report,
-                "arrive/getArrInfoByRouteList",
+                "arrive/getArrInfoByRoute",
                 stId=normalize.text(station, "station") or "",
                 busRouteId=route_id,
                 ord=str(seq),
