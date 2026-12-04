@@ -20,6 +20,11 @@ RUNTIME_SA="busnow-runtime@${PROJECT_ID}.iam.gserviceaccount.com"
 echo "== 1/6 Enable APIs"
 gcloud services enable run.googleapis.com artifactregistry.googleapis.com \
   secretmanager.googleapis.com iamcredentials.googleapis.com sts.googleapis.com
+# Enabling takes a few minutes to propagate; wait so later steps do not prompt "enable and retry".
+for i in $(seq 1 30); do
+  gcloud artifacts repositories list --location="$REGION" --quiet >/dev/null 2>&1 && break
+  echo "  waiting for APIs to become active... (${i}/30)"; sleep 10
+done
 
 echo "== 2/6 Artifact Registry repository"
 gcloud artifacts repositories describe "$AR_REPO" --location="$REGION" >/dev/null 2>&1 ||
