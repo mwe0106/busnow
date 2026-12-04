@@ -1,0 +1,58 @@
+name: record-fixtures
+
+# Calls the real Seoul bus API with the repository secret and uploads the responses as an artifact.
+# The service key never leaves GitHub secrets; fixtures contain only operation names and parameters.
+#
+# Run it from the Actions tab (workflow_dispatch, once this file is on main), or add the
+# `record-fixtures` label to a pull request.
+
+on:
+  workflow_dispatch:
+    inputs:
+      routes:
+        description: "Route numbers, space separated"
+        default: "472 143 6411"
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'record-fixtures'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen
+      - name: Record
+        env:
+          BUSNOW_SERVICE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
+          ROUTES: ${{ github.event.inputs.routes || '472 143 6411' }}
+        run: |
+          if [ -z "$BUSNOW_SERVICE_KEY" ]; then
+            echo "::error::Repository secret DATA_GO_KR_SERVICE_KEY is not set"
+            exit 1
+          fi
+          # shellcheck disable=SC2086
+          uv run python scripts/record_fixtures.py $ROUTES
+      - name: Check no key leaked into fixtures
+        if: always()
+        env:
+          BUSNOW_SERVICE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
+        run: |
+          if grep -rqF -- "$BUSNOW_SERVICE_KEY" fixtures/; then
+            echo "::error::service key found in fixtures"
+            exit 1
+          fi
+      # Upload even when some calls failed: partial recordings show which operations the key reaches.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fixtures
+          path: server/fixtures/*.json
+          if-no-files-found: warn

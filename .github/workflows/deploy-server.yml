@@ -1,0 +1,74 @@
+name: deploy-server
+
+# Builds server/Dockerfile, pushes it to Artifact Registry and deploys it to Cloud Run.
+# Auth is GitHub OIDC via Workload Identity Federation: no service account key anywhere.
+# One-time setup: server/deploy/gcp-setup.sh (docs/08_배포.md). Skips until GCP_PROJECT_ID is set.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["server/**", ".github/workflows/deploy-server.yml"]
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-server
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: vars.GCP_PROJECT_ID != ''
+    runs-on: ubuntu-latest
+    env:
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      REGION: ${{ vars.GCP_REGION || 'asia-northeast3' }}
+      SERVICE: busnow-server
+      MODE: ${{ vars.BUSNOW_MODE || 'live' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Build and push image
+        run: |
+          IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/busnow/server:${GITHUB_SHA}"
+          echo "IMAGE=${IMAGE}" >> "$GITHUB_ENV"
+          gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+          docker build -t "$IMAGE" server
+          docker push "$IMAGE"
+
+      - name: Deploy to Cloud Run
+        run: |
+          gcloud run deploy "$SERVICE" \
+            --image "$IMAGE" \
+            --region "$REGION" \
+            --service-account "busnow-runtime@${PROJECT_ID}.iam.gserviceaccount.com" \
+            --allow-unauthenticated \
+            --min-instances 0 \
+            --max-instances 1 \
+            --set-env-vars "BUSNOW_MODE=${MODE},BUSNOW_LOG_LEVEL=INFO" \
+            --set-secrets "BUSNOW_SERVICE_KEY=data-go-kr-service-key:latest" \
+            --quiet
+
+      - name: Smoke test
+        run: |
+          URL=$(gcloud run services describe "$SERVICE" --region "$REGION" --format='value(status.url)')
+          curl -fsS --retry 5 --retry-delay 5 "${URL}/health"
+          echo
+          curl -fsS "${URL}/routes?q=472" | head -c 300
+          echo
+          {
+            echo "### busnow-server deployed"
+            echo ""
+            echo "- URL: ${URL}"
+            echo "- Mode: ${MODE}"
+            echo "- Image: ${IMAGE}"
+          } >> "$GITHUB_STEP_SUMMARY"

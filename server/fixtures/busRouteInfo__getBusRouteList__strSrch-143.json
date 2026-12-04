@@ -1,0 +1,8 @@
+{
+  "operation": "busRouteInfo/getBusRouteList",
+  "params": {
+    "strSrch": "143"
+  },
+  "status": 200,
+  "body": "{\"comMsgHeader\":{\"responseMsgID\":null,\"responseTime\":null,\"errMsg\":null,\"successYN\":null,\"returnCode\":null,\"requestMsgID\":null},\"msgHeader\":{\"headerMsg\":\"정상적으로 처리되었습니다.\",\"headerCd\":\"0\",\"itemCount\":0},\"msgBody\":{\"itemList\":[{\"busRouteId\":\"100100022\",\"busRouteNm\":\"143\",\"busRouteAbrv\":\"143\",\"length\":\"62.2\",\"routeType\":\"3\",\"stStationNm\":\"정릉\",\"edStationNm\":\"개포동\",\"term\":\"6\",\"lastBusYn\":\" \",\"lastBusTm\":\"20261203221000\",\"firstBusTm\":\"20261203040000\",\"lastLowTm\":\"20190222000000\",\"firstLowTm\":\"20190222000000\",\"corpNm\":\"대진여객  02-941-3453\"},{\"busRouteId\":\"100100158\",\"busRouteNm\":\"1143\",\"busRouteAbrv\":\"1143\",\"length\":\"25.06\",\"routeType\":\"4\",\"stStationNm\":\"중계본동\",\"edStationNm\":\"수락리버시티\",\"term\":\"13\",\"lastBusYn\":\" \",\"lastBusTm\":\"20261203232000\",\"firstBusTm\":\"20261203043000\",\"lastLowTm\":\"20200115000000\",\"firstLowTm\":\"              \",\"corpNm\":\"서울교통네트웍  02-932-0210\"}]}}"
+}

@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Secrets
+.env
+*.keystore
+!app/android/app/debug.keystore
+google-services.json
+GoogleService-Info.plist
+*-firebase-adminsdk-*.json
+
+# Node / Expo
+node_modules/
+.expo/
+dist/
+
+# OS
+.DS_Store

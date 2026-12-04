@@ -1,0 +1,96 @@
+# BusNow server
+
+FastAPI service between the BusNow app and bus data. V1 runs on a **deterministic dummy dataset**
+(no keys, no outbound calls); the same API can be switched to the Seoul city bus open API
+(`ws.bus.go.kr`) by changing only the data source. Design doc: `../docs/04_백엔드.md`.
+Contract: `../contract/openapi.json` (generated, never edit by hand).
+
+## Layout
+
+```
+app/
+  main.py            create_app(): wiring, middleware, error handlers, routers, alert loop
+  config.py          Settings (BUSNOW_* environment variables)
+  clock.py           Clock, SystemClock, ShiftedClock, FixedClock (tests)
+  routers/           HTTP only: meta (/health), routes, alerts
+  service.py         BusService: cache policy, search ordering
+  alerts/            AlertStore (memory), AlertService (checks, evaluation), Notifier/LogNotifier
+  sources/
+    base.py          BusDataSource protocol
+    dummy/           catalog (tables) -> network (static stops/paths) -> simulation (time -> state)
+    seoul.py         SeoulBusSource: wraps seoulbus/ (client, fixtures, normalize)
+  middleware.py      413 body limit (actual bytes), dummy warm-up / delay
+  error_handlers.py  every 4xx/5xx -> {"code", "message"}
+  log_safety.py      masks device_id and serviceKey in logs (incl. uvicorn access log)
+```
+
+Request flow: router → `BusService` / `AlertService` → `BusDataSource` (dummy or Seoul) → normalize.
+
+## Endpoints
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/health` | mode, upstream call counts, `server_time` |
+| GET | `/routes?q=472` | partial match, exact name first, max 50 |
+| GET | `/routes/{route_id}` | route + stops |
+| GET | `/routes/{route_id}/path` | polyline |
+| GET | `/routes/{route_id}/buses` | realtime positions + `service_status` |
+| GET | `/routes/{route_id}/stops/{stop_id}/arrivals?seq=` | first/second arrival + `service_status` |
+| POST | `/alerts` | register an arrival alert (201, `Location`) |
+| GET | `/alerts?device_id=` | this device's alerts (evaluated on read) |
+| GET | `/alerts/{alert_id}?device_id=` | one alert |
+| DELETE | `/alerts/{alert_id}?device_id=` | cancel (204, idempotent) |
+
+Errors are always `{"code", "message"}`: `NOT_FOUND`, `VALIDATION_ERROR`, `PAYLOAD_TOO_LARGE`,
+`METHOD_NOT_ALLOWED`, `ALERT_TOO_SOON`, `ALERT_NOT_IN_SERVICE`, `ALERT_LIMIT`, `ALERT_DUPLICATE`,
+`ALERT_CAPACITY`, `UPSTREAM_AUTH`, `UPSTREAM_UNAVAILABLE`, `UPSTREAM_QUOTA`, `REPLAY_MISS`,
+`INTERNAL`.
+
+## Modes (`BUSNOW_MODE`)
+
+| Mode | Behaviour |
+|---|---|
+| `dummy` (default) | Generated data, pure function of the clock. 13 routes (`990000001`–`990000013`), incl. error routes `990000011` (502), `990000012` (503), `990000013` (502 in 1 of 4 15-second slots). |
+| `live` | Calls the public API with `BUSNOW_SERVICE_KEY`. Responses cached (15 s realtime, 24 h static) with single-flight. |
+| `record` | Like live, and saves each response to `fixtures/` (never the key). |
+| `replay` | Serves `fixtures/` only. |
+
+Fixtures are recorded by the `record-fixtures` GitHub Actions workflow (key from the
+`DATA_GO_KR_SERVICE_KEY` repository secret) via `scripts/record_fixtures.py`.
+
+## Settings
+
+| Variable | Default | |
+|---|---|---|
+| `BUSNOW_MODE` | `dummy` | see above |
+| `BUSNOW_SERVICE_KEY` | empty | live/record only; environment only, never in code or logs |
+| `BUSNOW_DUMMY_NOW` | unset | dummy clock start, e.g. `2026-12-03T08:10:00+09:00` |
+| `BUSNOW_DUMMY_CLOCK` | `flow` | `flow` (advances in real time) or `frozen` |
+| `BUSNOW_DUMMY_WARMUP_S` | 0 | delay responses until N s after startup (0–120) |
+| `BUSNOW_DUMMY_DELAY_MS` | 0 | extra delay per response (0–10000) |
+| `BUSNOW_ALERT_TICK_S` | 30 | alert evaluation period, 0 disables |
+| `BUSNOW_ALERT_TTL_MIN` | 30 | alert lifetime |
+| `BUSNOW_ALERT_MAX_ACTIVE_PER_DEVICE` | 5 | |
+| `BUSNOW_ALERT_MAX_STORED` | 10000 | |
+| `BUSNOW_ALERT_RETENTION_H` | 24 | ended alerts are deleted after this |
+| `BUSNOW_MAX_BODY_BYTES` | 1024 | request body limit |
+| `BUSNOW_TTL_REALTIME_S` / `BUSNOW_TTL_STATIC_S` | 15 / 86400 | cache TTLs |
+| `BUSNOW_UPSTREAM_BASE_URL`, `BUSNOW_UPSTREAM_TIMEOUT_S`, `BUSNOW_FIXTURE_DIR`, `BUSNOW_DAILY_QUOTA_PER_OPERATION` | | real data |
+
+Alerts live in process memory and vanish on restart. No CORS middleware (the client is a native
+app); `/docs` and `/openapi.json` are public (they only describe the public contract).
+
+## Run
+
+```bash
+cd server
+uv sync
+uv run uvicorn app.main:app --reload                                   # dummy, real time
+BUSNOW_DUMMY_NOW=2026-12-03T08:10:00+09:00 uv run uvicorn app.main:app   # reproducible demo time
+BUSNOW_DUMMY_WARMUP_S=40 uv run uvicorn app.main:app                     # cold-start demo
+uv run ruff check . && uv run ruff format --check . && uv run pytest -q
+uv run python scripts/export_openapi.py        # after changing schemas or routes
+```
+
+Data: 서울특별시 버스 노선·위치·도착·정류소 정보 (data.go.kr), 공공누리 제1유형(출처표시).
+Dummy mode data is generated: stop ids, ARS numbers and plate numbers are fake.
