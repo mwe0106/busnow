@@ -6,5 +6,7 @@ export const queryKeys = {
   routeBuses: (routeId: string) => ['routes', routeId, 'buses'] as const,
   stopArrivals: (routeId: string, stopId: string, seq: number) =>
     ['routes', routeId, 'stops', stopId, seq, 'arrivals'] as const,
+  stopSearch: (q: string) => ['stops', 'search', q] as const,
+  stopBoard: (stopId: string) => ['stops', stopId, 'board'] as const,
   alerts: (deviceId: string) => ['alerts', deviceId] as const,
 };

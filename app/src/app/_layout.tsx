@@ -13,8 +13,11 @@ import { SnackbarProvider } from '@/components/snackbar';
 import { useAppBootstrap } from '@/features/app/use-app-bootstrap';
 import { useNotificationRouting } from '@/features/alerts/use-notification-routing';
 
-/** Back from a deep-linked screen goes to the home screen (01 §4-2). */
-export const unstable_settings = { initialRouteName: 'index' };
+/**
+ * Back from a deep-linked screen goes to the home screen (01 §4-2). `anchor` replaces the deprecated
+ * `initialRouteName` (Expo Router SDK 58 "Router settings").
+ */
+export const unstable_settings = { anchor: 'index' };
 
 function AppEffects() {
   useAppBootstrap();
@@ -38,6 +41,7 @@ export default function RootLayout() {
               <Stack.Screen name="index" options={{ title: t('search.title') }} />
               <Stack.Screen name="routes/[routeId]/index" options={{ title: t('route.title') }} />
               <Stack.Screen name="routes/[routeId]/stops/[stopId]" options={{ title: t('route.title') }} />
+              <Stack.Screen name="stops/[stopId]" options={{ title: t('board.title') }} />
               <Stack.Screen name="settings/index" options={{ title: t('settings.title') }} />
               <Stack.Screen name="settings/language" options={{ title: t('language.title') }} />
               <Stack.Screen name="settings/about" options={{ title: t('about.title') }} />

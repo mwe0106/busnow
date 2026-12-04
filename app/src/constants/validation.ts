@@ -35,3 +35,38 @@ export function parseSeq(value: unknown): number | null {
   else return null;
   return Number.isInteger(n) && n >= SEQ_MIN && n <= SEQ_MAX ? n : null;
 }
+
+/** Stop search (02 §10-3-1): letters, digits and ASCII spaces only (no `-`), same as the server. */
+export const STOP_SEARCH_PATTERN = /^[0-9A-Za-z가-힣ㄱ-ㅎㅏ-ㅣ ]{1,20}$/;
+/** 5-digit stop number printed on the sign (ARS). */
+export const ARS_PATTERN = /^[0-9]{5}$/;
+export const STOP_NAME_MIN_LENGTH = 2;
+
+export type StopSearchCheck =
+  | { kind: 'empty' }
+  | { kind: 'invalid' }
+  /** 1–4 digits: no request; suggests searching routes with `digits` (EX-14, FR-31). */
+  | { kind: 'arsShort'; digits: string }
+  | { kind: 'arsLong' }
+  | { kind: 'nameShort' }
+  /** `query` is sent (spaces removed); `display` is the trimmed input for messages. */
+  | { kind: 'ok'; mode: 'ars' | 'name'; query: string; display: string };
+
+/** Classifies stop-tab input exactly like the server's checks ①–④, so invalid input sends nothing. */
+export function checkStopSearchInput(raw: string): StopSearchCheck {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) return { kind: 'empty' };
+  if (raw.length > SEARCH_MAX_LENGTH || !STOP_SEARCH_PATTERN.test(trimmed)) return { kind: 'invalid' };
+  const norm = trimmed.replace(/ /g, '');
+  if (/^[0-9]+$/.test(norm)) {
+    if (norm.length < 5) return { kind: 'arsShort', digits: norm };
+    if (norm.length > 5) return { kind: 'arsLong' };
+    return { kind: 'ok', mode: 'ars', query: norm, display: norm };
+  }
+  if (norm.length < STOP_NAME_MIN_LENGTH) return { kind: 'nameShort' };
+  return { kind: 'ok', mode: 'name', query: norm, display: trimmed };
+}
+
+export function isArsId(value: unknown): value is string {
+  return typeof value === 'string' && ARS_PATTERN.test(value);
+}

@@ -106,6 +106,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search Stops */
+        get: operations["search_stops_stops_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stops/{stop_id}/arrivals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stop Board */
+        get: operations["stop_board_stops__stop_id__arrivals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/alerts": {
         parameters: {
             query?: never;
@@ -436,6 +470,99 @@ export interface components {
             /** @description Always null when first is null */
             second: components["schemas"]["Arrival"] | null;
         };
+        /** StopBoard */
+        StopBoard: {
+            /** @description routes and route_count are always filled here */
+            stop: components["schemas"]["StopSummary"];
+            /**
+             * Fetched At
+             * @description ISO 8601, when the server produced this data
+             */
+            fetched_at: string;
+            /**
+             * Rows
+             * @description Fixed order: running, then no arrivals, then errors; each by route number
+             */
+            rows: components["schemas"]["StopBoardRow"][];
+        };
+        /** StopBoardRow */
+        StopBoardRow: {
+            route: components["schemas"]["RouteSummary"];
+            /**
+             * Stop Seq
+             * @description Seq of this stop on the route (deep link, alert stop_seq)
+             */
+            stop_seq: number;
+            /**
+             * Direction
+             * @description Where the route heads from here (Stop.direction)
+             */
+            direction: string | null;
+            status: components["schemas"]["StopBoardRowStatus"];
+            /**
+             * Error Code
+             * @description Upstream error code when status is error
+             */
+            error_code: string | null;
+            /** @description unknown on error rows */
+            service_status: components["schemas"]["ServiceStatus"];
+            first: components["schemas"]["Arrival"] | null;
+            /** @description Always null when first is null */
+            second: components["schemas"]["Arrival"] | null;
+        };
+        /**
+         * StopBoardRowStatus
+         * @enum {string}
+         */
+        StopBoardRowStatus: "ok" | "error";
+        /** StopRouteRef */
+        StopRouteRef: {
+            /**
+             * Id
+             * @description Route id
+             */
+            id: string;
+            /**
+             * Name
+             * @description Route number
+             */
+            name: string;
+            type: components["schemas"]["RouteType"];
+        };
+        /** StopSummary */
+        StopSummary: {
+            /**
+             * Id
+             * @description Stop id (stId), same value as Stop.id
+             */
+            id: string;
+            /**
+             * Ars Id
+             * @description 5-digit stop number printed at the stop
+             */
+            ars_id: string | null;
+            /**
+             * Name
+             * @description Stop name (Korean original)
+             */
+            name: string;
+            position: components["schemas"]["LatLng"] | null;
+            /**
+             * Direction
+             * @description Representative direction: name of the next stop. The app adds 'toward'
+             */
+            direction: string | null;
+            /**
+             * Routes
+             * @description Up to 5 routes serving the stop, natural order. null when unknown
+             */
+            routes: components["schemas"]["StopRouteRef"][] | null;
+            /**
+             * Route Count
+             * @description Total number of routes serving the stop. null when routes is null
+             */
+            route_count: number | null;
+        };
     };
     responses: never;
     parameters: never;
@@ -746,6 +873,118 @@ export interface operations {
                 };
             };
             /** @description UPSTREAM_QUOTA or REPLAY_MISS */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    search_stops_stops_get: {
+        parameters: {
+            query: {
+                /** @description Stop name (partial match, spaces ignored, 2+ characters) or a 5-digit stop number (exact match). Trimmed, then must match ^[0-9A-Za-z가-힣ㄱ-ㅎㅏ-ㅣ ]{1,20}$ */
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StopSummary"][];
+                };
+            };
+            /** @description VALIDATION_ERROR: malformed path, query or body */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description UPSTREAM_AUTH or UPSTREAM_UNAVAILABLE */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description UPSTREAM_QUOTA or REPLAY_MISS */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    stop_board_stops__stop_id__arrivals_get: {
+        parameters: {
+            query?: {
+                /** @description Optional 5-digit stop number the app already knows. Helps real data mode find the stop; ignored in dummy mode */
+                ars_id?: string | null;
+            };
+            header?: never;
+            path: {
+                /** @description Stop id (stId) */
+                stop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StopBoard"];
+                };
+            };
+            /** @description NOT_FOUND: stop not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description VALIDATION_ERROR: malformed path, query or body */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description UPSTREAM_AUTH or UPSTREAM_UNAVAILABLE (whole stop, or every route at it, failed) */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description UPSTREAM_QUOTA or REPLAY_MISS (whole stop, or every route at it, failed) */
             503: {
                 headers: {
                     [name: string]: unknown;

@@ -13,6 +13,10 @@ type Props = {
   visible: boolean;
   title: string;
   subtitle?: string;
+  /** Screen-reader label of the title (e.g. with the route number, 03 §10-4). */
+  titleA11yLabel?: string;
+  /** Content between the title and the body (e.g. the route context block). */
+  context?: ReactNode;
   onClose: () => void;
   children: ReactNode;
   testID?: string;
@@ -23,7 +27,17 @@ type Props = {
  * Modal bottom sheet (03 §3-6): scrim, close button (48), back button and scrim tap close it.
  * Slides normally; appears instantly when reduce motion is on.
  */
-export function BottomSheet({ visible, title, subtitle, onClose, children, testID, closeTestID }: Props) {
+export function BottomSheet({
+  visible,
+  title,
+  subtitle,
+  titleA11yLabel,
+  context,
+  onClose,
+  children,
+  testID,
+  closeTestID,
+}: Props) {
   const { t } = useTranslation();
   const palette = usePalette();
   const scheme = useScheme();
@@ -59,7 +73,7 @@ export function BottomSheet({ visible, title, subtitle, onClose, children, testI
           <View style={[styles.handle, { backgroundColor: palette.borderStrong }]} importantForAccessibility="no" />
           <View style={styles.header}>
             <View style={styles.titles}>
-              <AppText variant="titleMedium" accessibilityRole="header">
+              <AppText variant="titleMedium" accessibilityRole="header" accessibilityLabel={titleA11yLabel}>
                 {title}
               </AppText>
               {subtitle ? (
@@ -70,6 +84,7 @@ export function BottomSheet({ visible, title, subtitle, onClose, children, testI
             </View>
             <HeaderIconButton icon="close" label={t('common.close')} onPress={onClose} testID={closeTestID} />
           </View>
+          {context ? <View style={styles.context}>{context}</View> : null}
           <View style={[styles.divider, { backgroundColor: palette.border }]} />
           <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
             {children}
@@ -98,6 +113,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   titles: { flex: 1, gap: Spacing.xs },
+  context: { paddingHorizontal: Spacing.lg, paddingBottom: Spacing.md },
   divider: { height: StyleSheet.hairlineWidth },
   body: { padding: Spacing.lg, gap: Spacing.md },
 });

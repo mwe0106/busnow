@@ -9,6 +9,9 @@ export const STORAGE_KEYS = {
   recentRoutes: 'busnow.v1.recentRoutes',
   language: 'busnow.v1.language',
   alerts: 'busnow.v1.alerts',
+  favoriteStops: 'busnow.v1.favoriteStops',
+  recentStops: 'busnow.v1.recentStops',
+  searchTab: 'busnow.v1.searchTab',
 } as const;
 
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];

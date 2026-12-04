@@ -13,7 +13,16 @@ import {
 
 import { apiGet } from './client';
 import { queryKeys } from './query-keys';
-import type { Health, RouteBuses, RouteDetail, RoutePath, RouteSummary, StopArrivals } from './types';
+import type {
+  Health,
+  RouteBuses,
+  RouteDetail,
+  RoutePath,
+  RouteSummary,
+  StopArrivals,
+  StopBoard,
+  StopSummary,
+} from './types';
 
 export function useHealth() {
   return useQuery({
@@ -84,5 +93,34 @@ export function useStopArrivalsQuery(
       apiGet<StopArrivals>(`/routes/${routeId}/stops/${stopId}/arrivals`, { seq: seq ?? undefined }, signal),
     enabled: active && valid,
     ...realtime(active),
+  });
+}
+
+/** Stop search by name or 5-digit stop number (FR-28). `query` is already validated ('' = none). */
+export function useStopSearch(query: string) {
+  return useQuery({
+    queryKey: queryKeys.stopSearch(query),
+    queryFn: ({ signal }) => apiGet<StopSummary[]>('/stops', { q: query }, signal),
+    enabled: query.length > 0,
+    staleTime: SEARCH_STALE_MS,
+  });
+}
+
+/** Board data without routes (rows: []) is not polled and not refetched on focus (EX-17). */
+const hasRows = (data: StopBoard | undefined) => data === undefined || data.rows.length > 0;
+
+/**
+ * S08 board: ONE request per refresh for the whole stop (D7, NFR-19). `arsHint` is sent as
+ * `?ars_id=` when it is a 5-digit number; it is not part of the key (it does not change the answer).
+ */
+export function useStopBoardQuery(stopId: string | null, arsHint: string | null, active: boolean) {
+  return useQuery({
+    queryKey: queryKeys.stopBoard(stopId ?? ''),
+    queryFn: ({ signal }) =>
+      apiGet<StopBoard>(`/stops/${stopId}/arrivals`, { ars_id: arsHint ?? undefined }, signal),
+    enabled: active && stopId !== null,
+    staleTime: (query) => (hasRows(query.state.data) ? 0 : Infinity),
+    refetchInterval: (query) => (active && hasRows(query.state.data) ? POLL_INTERVAL_MS : false),
+    refetchIntervalInBackground: false,
   });
 }
