@@ -11,6 +11,7 @@
 | 서명 | Expo/React Native 템플릿 기본값(**debug keystore로 release 서명**) | 점검용 사이드로드에는 충분. 지도 키 제한에 등록한 SHA-1(`5E:8F:…:F6:25`)과 같다 |
 | 배포용 서명 키 | 만들지 않음(V2, Google Play 단계) | 키 보관·Secrets 관리가 필요해 범위 밖 |
 | CPU 구조(ABI) | **arm64-v8a만** | 점검 기기(Android 13+)는 arm64. 기본 4종(arm64·armv7·x86·x86_64) 빌드는 GitHub 러너에서 45분 제한을 넘김(2026-12-04 첫 실행) |
+| 권한 | 허용 목록 `app/android-permissions.allow`(인터넷, 네트워크 상태, 알림 표시, 진동, 재부팅 후 예약 알림 유지, wake lock, 시스템 내부 receiver 권한) 외에는 `app.json` `blockedPermissions`로 제거. 빌드 후 `aapt2 dump badging`으로 실제 APK를 검사해 목록 밖 권한이 있으면 실패 | 2026-12-04 첫 APK가 29개 권한을 요청(라이브러리 매니페스트 병합: 보안 저장소의 생체인증, 알림의 FCM·배지 15종, 설치 경로, 와이파이 상태). `expo config --type introspect`는 라이브러리 병합 전이라 이를 잡지 못함 |
 | 산출물 | Actions 결과물(artifact) `busnow-<커밋 7자리>.apk`, 보관 14일 | 저장소에 바이너리를 커밋하지 않는다 |
 | 네이티브 폴더 | `npx expo prebuild --clean`으로 매번 생성, 커밋하지 않음 | CNG 원칙(05). 설정은 `app.json`·플러그인에만 |
 
