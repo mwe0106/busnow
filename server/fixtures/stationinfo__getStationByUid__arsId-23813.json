@@ -1,0 +1,8 @@
+{
+  "operation": "stationinfo/getStationByUid",
+  "params": {
+    "arsId": "23813"
+  },
+  "status": 200,
+  "body": "{\"comMsgHeader\":{\"responseMsgID\":null,\"responseTime\":null,\"errMsg\":null,\"successYN\":null,\"returnCode\":null,\"requestMsgID\":null},\"msgHeader\":{\"headerMsg\":\"정상적으로 처리되었습니다.\",\"headerCd\":\"0\",\"itemCount\":0},\"msgBody\":{\"itemList\":[{\"stId\":\"122000606\",\"stNm\":\"강남역\",\"arsId\":\"23813\",\"busRouteId\":\"100100509\",\"rtNm\":\"6020\",\"busRouteAbrv\":\"6020\",\"sectNm\":\"프로비스타호텔.서초동유원아파트~강남역\",\"gpsX\":\"127.0300921798\",\"gpsY\":\"37.4985037086\",\"posX\":\"202660.62587593487\",\"posY\":\"444344.44306580257\",\"stationTp\":\"0\",\"firstTm\":\"0400  \",\"lastTm\":\"2010  \",\"term\":\"60\",\"routeType\":\"1\",\"nextBus\":\" \",\"staOrd\":\"56\",\"vehId1\":\"123060860\",\"plainNo1\":null,\"sectOrd1\":\"48\",\"stationNm1\":\"구반포역.세화고등학교\",\"traTime1\":\"1890\",\"traSpd1\":\"18\",\"isArrive1\":\"0\",\"repTm1\":\"2018-12-09 10:12:28.0\",\"isLast1\":\"0\",\"busType1\":\"0\",\"vehId2\":\"123060872\",\"plainNo2\":null,\"sectOrd2\":\"35\",\"stationNm2\":\"북인천IC\",\"traTime2\":\"3508\",\"traSpd2\":\"59\",\"isArrive2\":\"0\",\"repTm2\":null,\"isLast2\":\"0\",\"busType2\":\"0\",\"adirection\":\"역삼역\",\"arrmsg1\":\"31분후[8번째 전]\",\"arrmsg2\":\"58분후[21번째 전]\",\"arrmsgSec1\":\"31분후[8번째 전]\",\"arrmsgSec2\":\"58분후[21번째 전]\",\"nxtStn\":\"역삼역\",\"rerdieDiv1\":\"2\",\"rerdieDiv2\":\"2\",\"rerideNum1\":\"0\",\"rerideNum2\":\"0\",\"isFullFlag1\":\"0\",\"isFullFlag2\":\"0\",\"deTourAt\":\"00\",\"congestion1\":\"0\",\"congestion2\":\"0\",\"remndrNmpr1\":\"0\",\"remndrNmpr2\":\"0\"}]}}"
+}
