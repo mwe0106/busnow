@@ -5,10 +5,20 @@ from typing import Any
 from app.clock import Clock, iso_kst
 from app.config import Mode
 from app.errors import NotFound, UpstreamQuota, UpstreamUnavailable
-from app.schemas import RouteBuses, RouteDetail, RoutePath, RouteSummary, StopArrivals
+from app.schemas import (
+    RouteBuses,
+    RouteDetail,
+    RoutePath,
+    RouteSummary,
+    StopArrivals,
+    StopBoard,
+    StopSummary,
+)
 from app.sources.dummy import simulation
-from app.sources.dummy.catalog import Rule
+from app.sources.dummy.catalog import FAILING_STOP_QUOTA, FAILING_STOP_UNAVAILABLE, Rule
 from app.sources.dummy.network import RouteNetwork, build_network
+from app.sources.dummy.stops import StopIndex, board_rows
+from app.stopboard import StopQueryKind
 
 CACHE_SLOT_SECONDS = 15
 FLAKY_SLOTS = 4  # E03 fails in the last of every 4 consecutive 15-second slots
@@ -20,6 +30,7 @@ class DummySource:
     def __init__(self, clock: Clock) -> None:
         self._clock = clock
         self._networks = build_network()
+        self._stops = StopIndex(self._networks)
 
     # --- BusDataSource ---
 
@@ -68,6 +79,25 @@ class DummySource:
             second=second,
         )
 
+    async def search_stops(self, kind: StopQueryKind, norm: str) -> list[StopSummary]:
+        return self._stops.search(kind, norm)
+
+    async def stop_board(self, stop_id: str, ars_hint: str | None) -> StopBoard:
+        # ars_hint only helps the real source find the stop; the dummy index knows every stop.
+        if stop_id == FAILING_STOP_UNAVAILABLE:
+            raise UpstreamUnavailable("dummy stop simulates an upstream outage")
+        if stop_id == FAILING_STOP_QUOTA:
+            raise UpstreamQuota("dummy stop simulates an exhausted daily quota")
+        entry = self._stops.get(stop_id)
+        if entry is None:
+            raise NotFound("stop not found")
+        e = self._epoch()
+        return StopBoard(
+            stop=self._stops.summary(stop_id),
+            fetched_at=iso_kst(self._clock.now()),
+            rows=board_rows(entry, e, flaky_failed=self._flaky_slot(e)),
+        )
+
     def realtime_cache_slot(self) -> str:
         return str(self._epoch() // CACHE_SLOT_SECONDS)
 
@@ -78,6 +108,10 @@ class DummySource:
 
     def network(self, route_id: str) -> RouteNetwork | None:
         return self._networks.get(route_id)
+
+    @property
+    def stop_index(self) -> StopIndex:
+        return self._stops
 
     def _epoch(self) -> int:
         return int(self._clock.now().timestamp())
@@ -93,6 +127,9 @@ class DummySource:
         return network
 
     @staticmethod
-    def _fail_if_flaky(network: RouteNetwork, e: int) -> None:
-        if network.spec.rule is Rule.FLAKY and (e // CACHE_SLOT_SECONDS) % FLAKY_SLOTS == 3:
+    def _flaky_slot(e: int) -> bool:
+        return (e // CACHE_SLOT_SECONDS) % FLAKY_SLOTS == 3
+
+    def _fail_if_flaky(self, network: RouteNetwork, e: int) -> None:
+        if network.spec.rule is Rule.FLAKY and self._flaky_slot(e):
             raise UpstreamUnavailable("dummy route simulates an intermittent failure")

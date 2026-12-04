@@ -49,6 +49,11 @@ class TtlCache:
         finally:
             self._inflight.pop(key, None)
 
+    def peek(self, key: str) -> Any:
+        """The cached value if present and fresh, else None. Never loads."""
+        hit = self._values.get(key)
+        return hit[1] if hit is not None and hit[0] > self._clock() else None
+
     def _prune(self) -> None:
         """Drop expired entries so time-slotted keys cannot pile up forever."""
         now = self._clock()

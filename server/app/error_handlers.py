@@ -30,6 +30,8 @@ REASONS = {
     "model_attributes_type": "must be a JSON object",
     "dict_type": "must be a JSON object",
     "invalid_characters": "invalid characters",
+    "stop_number_length": "stop number must be 5 digits",
+    "too_short": "too short",
 }
 LOCATION_PREFIXES = {"body", "query", "path", "header", "cookie"}
 

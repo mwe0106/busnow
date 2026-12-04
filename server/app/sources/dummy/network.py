@@ -5,7 +5,7 @@ Built once at startup. Nothing here depends on the time of day.
 
 import math
 from bisect import bisect_right
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from app.schemas import LatLng, RouteSummary, Stop
 from app.sources.dummy.catalog import (
@@ -16,6 +16,7 @@ from app.sources.dummy.catalog import (
     OPPOSITE_OFFSET,
     ROUTES,
     SHARED_STOPS,
+    STOP_ALIASES,
     STOP_ID_BASE,
     Anchor,
     RouteSpec,
@@ -134,6 +135,10 @@ class RouteNetwork:
         t = (target - cumulative[j]) / span if span > 0 else 0.0
         return _round(_lerp(segment[j], segment[j + 1], t))
 
+    def api_direction(self, seq: int) -> str | None:
+        """Stop.direction of `seq`: where the route heads from there."""
+        return self._direction(seq)
+
     def _direction(self, seq: int) -> str | None:
         s = self.spec
         if s.shape is Shape.CIRCULAR:
@@ -222,8 +227,12 @@ def _timing(network: RouteNetwork) -> None:
 
 
 def build_network() -> dict[str, RouteNetwork]:
-    """All 13 routes keyed by route id. Stop numbers follow 02 §5-2 (shared 1..4, then r, seq)."""
+    """All 13 routes keyed by route id. Stop numbers follow 02 §5-2 (shared 1..4, then r, seq).
+
+    Aliases (02 §10-6-1) reuse an earlier route's stop but still consume their own number.
+    """
     networks: dict[str, RouteNetwork] = {}
+    built: dict[tuple[int, int], StopNode] = {}
     next_number = FIRST_NEW_STOP_NUMBER
     for spec in sorted(ROUTES, key=lambda s: s.r):
         network = RouteNetwork(spec=spec)
@@ -239,16 +248,23 @@ def build_network() -> dict[str, RouteNetwork]:
             if spec.shape is Shape.CIRCULAR and seq == spec.stop_count and first_number:
                 number = first_number  # the loop closes on the very same stop
             missing = spec.r == MISSING_STOP_FIELDS_ROUTE
-            network.stops.append(
-                StopNode(
-                    seq=seq,
-                    number=number,
-                    name=draft.name,
-                    point=draft.point,
-                    publish_ars=not (missing and seq % 9 == 0),
-                    publish_position=not (missing and seq % 11 == 0),
-                )
+            node = StopNode(
+                seq=seq,
+                number=number,
+                name=draft.name,
+                point=draft.point,
+                publish_ars=not (missing and seq % 9 == 0),
+                publish_position=not (missing and seq % 11 == 0),
             )
+            owner_key = STOP_ALIASES.get((spec.r, seq))
+            if owner_key is not None:
+                owner = built[owner_key]
+                if owner.point != node.point:
+                    # An alias must not move the stop: buses and paths would change (02 §10-6-6).
+                    raise ValueError(f"alias {(spec.r, seq)} is not at its owner's coordinates")
+                node = replace(owner, seq=seq)
+            built[(spec.r, seq)] = node
+            network.stops.append(node)
         for i in range(1, network.stop_count):
             segment = _segment(i, network.stops[i - 1].point, network.stops[i].point)
             network.segments.append(segment)

@@ -422,6 +422,170 @@
         }
       }
     },
+    "/stops": {
+      "get": {
+        "tags": [
+          "stops"
+        ],
+        "summary": "Search Stops",
+        "operationId": "search_stops_stops_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40,
+              "description": "Stop name (partial match, spaces ignored, 2+ characters) or a 5-digit stop number (exact match). Trimmed, then must match ^[0-9A-Za-z가-힣ㄱ-ㅎㅏ-ㅣ ]{1,20}$",
+              "title": "Q"
+            },
+            "description": "Stop name (partial match, spaces ignored, 2+ characters) or a 5-digit stop number (exact match). Trimmed, then must match ^[0-9A-Za-z가-힣ㄱ-ㅎㅏ-ㅣ ]{1,20}$"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StopSummary"
+                  },
+                  "title": "Response Search Stops Stops Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR: malformed path, query or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "UPSTREAM_AUTH or UPSTREAM_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UPSTREAM_QUOTA or REPLAY_MISS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stops/{stop_id}/arrivals": {
+      "get": {
+        "tags": [
+          "stops"
+        ],
+        "summary": "Stop Board",
+        "operationId": "stop_board_stops__stop_id__arrivals_get",
+        "parameters": [
+          {
+            "name": "stop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{1,12}$",
+              "description": "Stop id (stId)",
+              "title": "Stop Id"
+            },
+            "description": "Stop id (stId)"
+          },
+          {
+            "name": "ars_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{5}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional 5-digit stop number the app already knows. Helps real data mode find the stop; ignored in dummy mode",
+              "title": "Ars Id"
+            },
+            "description": "Optional 5-digit stop number the app already knows. Helps real data mode find the stop; ignored in dummy mode"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StopBoard"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: stop not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR: malformed path, query or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "UPSTREAM_AUTH or UPSTREAM_UNAVAILABLE (whole stop, or every route at it, failed)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UPSTREAM_QUOTA or REPLAY_MISS (whole stop, or every route at it, failed)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/alerts": {
       "post": {
         "tags": [
@@ -1403,6 +1567,228 @@
           "second"
         ],
         "title": "StopArrivals"
+      },
+      "StopBoard": {
+        "properties": {
+          "stop": {
+            "$ref": "#/components/schemas/StopSummary",
+            "description": "routes and route_count are always filled here"
+          },
+          "fetched_at": {
+            "type": "string",
+            "title": "Fetched At",
+            "description": "ISO 8601, when the server produced this data"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/StopBoardRow"
+            },
+            "type": "array",
+            "title": "Rows",
+            "description": "Fixed order: running, then no arrivals, then errors; each by route number"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stop",
+          "fetched_at",
+          "rows"
+        ],
+        "title": "StopBoard"
+      },
+      "StopBoardRow": {
+        "properties": {
+          "route": {
+            "$ref": "#/components/schemas/RouteSummary"
+          },
+          "stop_seq": {
+            "type": "integer",
+            "title": "Stop Seq",
+            "description": "Seq of this stop on the route (deep link, alert stop_seq)"
+          },
+          "direction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direction",
+            "description": "Where the route heads from here (Stop.direction)"
+          },
+          "status": {
+            "$ref": "#/components/schemas/StopBoardRowStatus"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code",
+            "description": "Upstream error code when status is error"
+          },
+          "service_status": {
+            "$ref": "#/components/schemas/ServiceStatus",
+            "description": "unknown on error rows"
+          },
+          "first": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Arrival"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "second": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Arrival"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Always null when first is null"
+          }
+        },
+        "type": "object",
+        "required": [
+          "route",
+          "stop_seq",
+          "direction",
+          "status",
+          "error_code",
+          "service_status",
+          "first",
+          "second"
+        ],
+        "title": "StopBoardRow"
+      },
+      "StopBoardRowStatus": {
+        "type": "string",
+        "enum": [
+          "ok",
+          "error"
+        ],
+        "title": "StopBoardRowStatus"
+      },
+      "StopRouteRef": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Route id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Route number"
+          },
+          "type": {
+            "$ref": "#/components/schemas/RouteType"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "type"
+        ],
+        "title": "StopRouteRef"
+      },
+      "StopSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Stop id (stId), same value as Stop.id"
+          },
+          "ars_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ars Id",
+            "description": "5-digit stop number printed at the stop"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Stop name (Korean original)"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LatLng"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "direction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direction",
+            "description": "Representative direction: name of the next stop. The app adds 'toward'"
+          },
+          "routes": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/StopRouteRef"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Routes",
+            "description": "Up to 5 routes serving the stop, natural order. null when unknown"
+          },
+          "route_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Route Count",
+            "description": "Total number of routes serving the stop. null when routes is null"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "ars_id",
+          "name",
+          "position",
+          "direction",
+          "routes",
+          "route_count"
+        ],
+        "title": "StopSummary"
       }
     }
   }

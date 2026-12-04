@@ -22,7 +22,7 @@ from app.middleware import (
     Sleep,
     StartupTimer,
 )
-from app.routers import alerts, meta, routes
+from app.routers import alerts, meta, routes, stops
 from app.service import BusService
 from app.sources.factory import build_source
 
@@ -86,6 +86,7 @@ def create_app(
     install_error_handlers(app)
     app.include_router(meta.router)
     app.include_router(routes.router)
+    app.include_router(stops.router)
     app.include_router(alerts.router)
 
     # Added last = outermost: the size limit runs before anything else reads the body.

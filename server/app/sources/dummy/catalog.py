@@ -313,7 +313,7 @@ ROUTES: tuple[RouteSpec, ...] = (
         "1711",
         RouteType.BRANCH,
         "은평차고지",
-        "홍제역",
+        "종로3가",  # was 홍제역 before the stop search round (02 §10-6-1)
         25,
         Shape.ROUND_TRIP,
         "05:30",
@@ -325,7 +325,8 @@ ROUTES: tuple[RouteSpec, ...] = (
             Anchor(1, "은평차고지", 37.617600, 126.922700, "진관동"),
             Anchor(5, "불광역", 37.610500, 126.929700, "불광동"),
             Anchor(9, "녹번역", 37.600900, 126.935600, "녹번동"),
-            Anchor(13, "홍제역", 37.589000, 126.943700, "홍제동"),
+            Anchor(11, "홍제역", 37.589000, 126.943700, "홍제동"),
+            Anchor(13, "종로3가", 37.571100, 126.991700, "종로"),  # alias of 05 seq 20
         ),
     ),
     RouteSpec(
@@ -381,3 +382,47 @@ ROUTES: tuple[RouteSpec, ...] = (
 # Missing-data demo routes (02 §5-4, §5-6).
 MISSING_STOP_FIELDS_ROUTE = 3  # 4712: ars_id null when seq % 9 == 0, position null when % 11 == 0
 MISSING_BUS_FIELDS_ROUTE = 1  # 472: plate null when k % 7 == 3, position null when k % 7 == 5
+
+
+# --- stop search round (02 §10-6) ---------------------------------------------------------------
+
+# (r, seq) -> (owner r, owner seq). The alias seq still consumes its global stop number, which is
+# left unused (a gap), so every other stop id and ARS number stays what it was. Coordinates of each
+# pair are identical; build_network() refuses to start otherwise.
+STOP_ALIASES: dict[tuple[int, int], tuple[int, int]] = {
+    (6, 6): (1, 5),  # 9401 선릉역 -> 472
+    (6, 8): (1, 9),  # 9401 강남역 -> 472
+    (6, 14): (1, 33),  # 9401 강남역 (opposite) -> 472
+    (6, 16): (1, 37),  # 9401 선릉역 (opposite) -> 472
+    (2, 20): (1, 21),  # 470 신촌역 -> 472
+    (9, 21): (5, 20),  # N47 종로3가역 -> 05 종로3가
+    (10, 13): (5, 20),  # 1711 종로3가 -> 05
+    (13, 5): (1, 18),  # E03 공덕역 -> 472
+    (13, 15): (1, 24),  # E03 공덕역 (opposite) -> 472
+}
+
+
+@dataclass(frozen=True)
+class StandaloneStop:
+    """A stop no route serves (EX-17). Numbers 900..949 never collide with route stops."""
+
+    number: int
+    name: str
+    lat: float
+    lng: float
+
+
+STANDALONE_STOPS: tuple[StandaloneStop, ...] = (
+    StandaloneStop(900, "광화문광장임시정류장", 37.572500, 126.976900),
+)
+STANDALONE_NUMBER_RANGE = range(900, 950)
+
+# Board-only stops of the stopless error routes: (route r, stop number, row stop_seq).
+VIRTUAL_STOPS: tuple[tuple[int, int, int], ...] = (
+    (11, 22, 1),  # E01 at 공덕역 991000022 -> UPSTREAM_UNAVAILABLE row
+    (12, 28, 1),  # E02 at 공덕역 건너편 991000028 -> UPSTREAM_QUOTA row
+)
+
+# Stop ids whose whole board always fails. Not searchable, no name or ARS.
+FAILING_STOP_UNAVAILABLE = str(STOP_ID_BASE + 998)
+FAILING_STOP_QUOTA = str(STOP_ID_BASE + 999)

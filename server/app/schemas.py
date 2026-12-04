@@ -174,3 +174,52 @@ class AlertList(ApiModel):
     device_id_hint: str = Field(description="First 8 characters of the device id")
     fetched_at: str
     alerts: list[Alert]
+
+
+# --- stop search and stop arrival board (docs/02 §10, added 2026-12-04) -------------------------
+
+
+class StopBoardRowStatus(StrEnum):
+    OK = "ok"
+    ERROR = "error"  # this route alone failed upstream; error_code says why
+
+
+class StopRouteRef(ApiModel):
+    id: str = Field(description="Route id")
+    name: str = Field(description="Route number")
+    type: RouteType
+
+
+class StopSummary(ApiModel):
+    id: str = Field(description="Stop id (stId), same value as Stop.id")
+    ars_id: str | None = Field(description="5-digit stop number printed at the stop")
+    name: str = Field(description="Stop name (Korean original)")
+    position: LatLng | None
+    direction: str | None = Field(
+        description="Representative direction: name of the next stop. The app adds 'toward'"
+    )
+    routes: list[StopRouteRef] | None = Field(
+        description="Up to 5 routes serving the stop, natural order. null when unknown"
+    )
+    route_count: int | None = Field(
+        description="Total number of routes serving the stop. null when routes is null"
+    )
+
+
+class StopBoardRow(ApiModel):
+    route: RouteSummary
+    stop_seq: int = Field(description="Seq of this stop on the route (deep link, alert stop_seq)")
+    direction: str | None = Field(description="Where the route heads from here (Stop.direction)")
+    status: StopBoardRowStatus
+    error_code: str | None = Field(description="Upstream error code when status is error")
+    service_status: ServiceStatus = Field(description="unknown on error rows")
+    first: Arrival | None
+    second: Arrival | None = Field(description="Always null when first is null")
+
+
+class StopBoard(ApiModel):
+    stop: StopSummary = Field(description="routes and route_count are always filled here")
+    fetched_at: str = Field(description="ISO 8601, when the server produced this data")
+    rows: list[StopBoardRow] = Field(
+        description="Fixed order: running, then no arrivals, then errors; each by route number"
+    )

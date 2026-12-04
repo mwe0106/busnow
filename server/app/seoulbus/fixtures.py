@@ -16,10 +16,26 @@ class Recorded:
     body: str
 
 
+SAFE_VALUE = re.compile(r"^[0-9A-Za-z_.-]*$")
+
+
+def _encode(value: str) -> str:
+    """Safe ASCII values as they are; anything else as %XX per UTF-8 byte (reversible).
+
+    Encoded values always contain '%' and safe ones never do, so two different values can never
+    share a file name (the old scheme turned every non-ASCII character into '_': 강남역 -> ___).
+    """
+    if SAFE_VALUE.fullmatch(value):
+        return value
+    return "".join(
+        chr(b) if SAFE_VALUE.fullmatch(chr(b)) else f"%{b:02X}" for b in value.encode("utf-8")
+    )
+
+
 def fixture_name(operation: str, params: dict[str, str]) -> str:
-    parts = [operation.replace("/", "__")]
-    parts += [f"{k}-{v}" for k, v in sorted(params.items())]
-    return re.sub(r"[^0-9A-Za-z_.-]", "_", "__".join(parts)) + ".json"
+    parts = [_encode(operation.replace("/", "__"))]
+    parts += [f"{_encode(k)}-{_encode(v)}" for k, v in sorted(params.items())]
+    return "__".join(parts) + ".json"
 
 
 class FixtureStore:

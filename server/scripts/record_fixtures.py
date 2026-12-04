@@ -1,7 +1,9 @@
 """Record real upstream responses into server/fixtures/ for replay mode and tests.
 
 Runs in GitHub Actions (workflow "record-fixtures") so the service key stays in repository secrets.
-Each run costs roughly 6 + 3 calls per route; well inside the 1,000/day/operation dev quota.
+Each run costs roughly 6 + 3 calls per route plus 3 stop calls; well inside the
+1,000/day/operation dev quota. Fixture file names percent-encode non-ASCII parameter values
+(app/seoulbus/fixtures.py), so Hangul queries never overwrite each other.
 
     BUSNOW_SERVICE_KEY=... uv run python scripts/record_fixtures.py 472 143 6411
 """
@@ -71,8 +73,9 @@ async def record_route(client: SeoulBusClient, name: str, report: dict[str, str]
     )
 
 
-# Stop-centric operations (docs/02 §10-7). Real ws.bus.go.kr paths may differ from the portal
-# names, so each candidate is tried and reported separately.
+# Stop-centric operations (docs/02 §10-7, docs/04 §13-6). Paths confirmed by a recording on
+# 2026-12-04. The server sends stSrch without spaces, so the query here has none either.
+# getRouteByStation is not used by the server yet; it is recorded for reference only.
 STOP_NAME_QUERY = "강남역"
 
 

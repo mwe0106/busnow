@@ -26,3 +26,27 @@ def check_seq_text(value: object) -> object:
     if isinstance(value, str) and not _SEQ_QUERY.fullmatch(value):
         raise PydanticCustomError("int_parsing", "must be an integer")
     return value
+
+
+# --- stop search (docs/02 §10-3-1) --------------------------------------------------------------
+
+STOP_QUERY_PATTERN = r"^[0-9A-Za-z가-힣ㄱ-ㅎㅏ-ㅣ ]{1,20}$"  # half-width space only, no '-'
+ARS_ID_PATTERN = r"^[0-9]{5}$"
+STOP_QUERY_RAW_MAX = 40
+
+_STOP_QUERY = re.compile(STOP_QUERY_PATTERN)
+_ASCII_DIGITS = re.compile(r"^[0-9]+$")
+
+
+def check_stop_query(value: str) -> str:
+    """Steps ②~④ of 02 §10-3-1 (step ① is the raw Query length). Returns the trimmed text."""
+    trimmed = value.strip()
+    if not _STOP_QUERY.fullmatch(trimmed):
+        raise PydanticCustomError("invalid_characters", "invalid characters")
+    norm = trimmed.replace(" ", "")
+    if _ASCII_DIGITS.fullmatch(norm):
+        if len(norm) != 5:
+            raise PydanticCustomError("stop_number_length", "stop number must be 5 digits")
+    elif len(norm) < 2:
+        raise PydanticCustomError("too_short", "too short")
+    return trimmed
