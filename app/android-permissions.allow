@@ -1,0 +1,9 @@
+# Permissions the release APK may request (docs/09_APK빌드.md §1). The android-apk workflow
+# fails if the built APK requests anything else. Add a line here only with a reason in docs/09.
+android.permission.INTERNET
+android.permission.ACCESS_NETWORK_STATE
+android.permission.POST_NOTIFICATIONS
+android.permission.VIBRATE
+android.permission.RECEIVE_BOOT_COMPLETED
+android.permission.WAKE_LOCK
+io.github.mwe0106.busnow.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION

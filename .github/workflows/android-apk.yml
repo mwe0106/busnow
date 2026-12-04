@@ -1,0 +1,84 @@
+name: android-apk
+
+# Builds an installable release APK for on-device checks (docs/09_APK빌드.md).
+# Signed with the template debug keystore: for sideloading, not for store release.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["app/**", ".github/workflows/android-apk.yml"]
+  pull_request:
+    paths: ["app/**", ".github/workflows/android-apk.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: app
+    env:
+      EXPO_PUBLIC_API_BASE_URL: ${{ vars.BUSNOW_API_URL || 'https://busnow-server-798362580835.asia-northeast3.run.app' }}
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - name: Generate native project
+        run: npx expo prebuild --platform android --clean --no-install
+      - name: Build release APK
+        working-directory: app/android
+        # arm64-v8a only: every Android 13+ test device is arm64, and native (C++) compile time
+        # drops to about a quarter of the default four ABIs.
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+      - name: Name and checksum
+        run: |
+          SHORT=$(echo "$GITHUB_SHA" | cut -c1-7)
+          OUT="busnow-${SHORT}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "$OUT"
+          SIZE=$(du -h "$OUT" | cut -f1)
+          SUM=$(sha256sum "$OUT" | cut -d' ' -f1)
+          echo "APK=app/${OUT}" >> "$GITHUB_ENV"
+          echo "APK_FILE=${OUT}" >> "$GITHUB_ENV"
+          {
+            echo "### BusNow APK"
+            echo ""
+            echo "- File: \`${OUT}\` (${SIZE})"
+            echo "- SHA-256: \`${SUM}\`"
+            echo "- Server: ${EXPO_PUBLIC_API_BASE_URL}"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Permissions match the allowlist
+        run: |
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2
+          "$AAPT2" dump badging "$APK_FILE" | sed -n "s/^uses-permission: name='\([^']*\)'.*/\1/p" | sort -u > /tmp/actual.txt
+          grep -vE '^\s*(#|$)' android-permissions.allow | sort -u > /tmp/allowed.txt
+          echo "Requested permissions:"; cat /tmp/actual.txt
+          EXTRA=$(comm -23 /tmp/actual.txt /tmp/allowed.txt)
+          if [ -n "$EXTRA" ]; then
+            echo "::error::APK requests permissions not in app/android-permissions.allow:"
+            echo "$EXTRA"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: busnow-apk
+          path: ${{ env.APK }}
+          retention-days: 14
+          if-no-files-found: error
