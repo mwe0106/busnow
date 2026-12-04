@@ -71,6 +71,31 @@ async def record_route(client: SeoulBusClient, name: str, report: dict[str, str]
     )
 
 
+# Stop-centric operations (docs/02 §10-7). Real ws.bus.go.kr paths may differ from the portal
+# names, so each candidate is tried and reported separately.
+STOP_NAME_QUERY = "강남역"
+
+
+async def record_stops(client: SeoulBusClient, report: dict[str, str]) -> str:
+    named = await attempt(client, report, "stationinfo/getStationByName", stSrch=STOP_NAME_QUERY)
+    ars = next((normalize.text(s, "arsId") for s in named if normalize.text(s, "arsId")), None)
+    if ars is None:
+        stations = await attempt(
+            client, report, "busRouteInfo/getStaionByRoute", busRouteId="100100075"
+        )
+        ars = next(
+            (normalize.text(s, "arsId") for s in stations if normalize.text(s, "arsId")), None
+        )
+    if ars is None:
+        return f"stops: no ARS found ({len(named)} name results)"
+    board = await attempt(client, report, "stationinfo/getStationByUid", arsId=ars)
+    routes = await attempt(client, report, "stationinfo/getRouteByStation", arsId=ars)
+    return (
+        f"stops: '{STOP_NAME_QUERY}' {len(named)} results, ARS {ars}: "
+        f"{len(board)} arrival rows, {len(routes)} routes"
+    )
+
+
 async def main(names: list[str]) -> int:
     settings = Settings(mode=Mode.RECORD)
     report: dict[str, str] = {}
@@ -78,6 +103,7 @@ async def main(names: list[str]) -> int:
         client = SeoulBusClient(settings, http)
         for name in names:
             print(await record_route(client, name, report))
+        print(await record_stops(client, report))
         print(f"upstream calls: {client.usage.snapshot()}")
     print("operations:")
     for operation, outcome in report.items():
