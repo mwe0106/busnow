@@ -10,6 +10,7 @@
 | 서버 | Cloud Run `https://busnow-server-798362580835.asia-northeast3.run.app` (08) | 빌드 시 `EXPO_PUBLIC_API_BASE_URL`로 주입. 저장소 변수 `BUSNOW_API_URL`이 있으면 그 값 우선 |
 | 서명 | Expo/React Native 템플릿 기본값(**debug keystore로 release 서명**) | 점검용 사이드로드에는 충분. 지도 키 제한에 등록한 SHA-1(`5E:8F:…:F6:25`)과 같다 |
 | 배포용 서명 키 | 만들지 않음(V2, Google Play 단계) | 키 보관·Secrets 관리가 필요해 범위 밖 |
+| CPU 구조(ABI) | **arm64-v8a만** | 점검 기기(Android 13+)는 arm64. 기본 4종(arm64·armv7·x86·x86_64) 빌드는 GitHub 러너에서 45분 제한을 넘김(2026-12-04 첫 실행) |
 | 산출물 | Actions 결과물(artifact) `busnow-<커밋 7자리>.apk`, 보관 14일 | 저장소에 바이너리를 커밋하지 않는다 |
 | 네이티브 폴더 | `npx expo prebuild --clean`으로 매번 생성, 커밋하지 않음 | CNG 원칙(05). 설정은 `app.json`·플러그인에만 |
 

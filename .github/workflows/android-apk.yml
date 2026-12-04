@@ -21,7 +21,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     defaults:
       run:
         working-directory: app
@@ -45,7 +45,9 @@ jobs:
         run: npx expo prebuild --platform android --clean --no-install
       - name: Build release APK
         working-directory: app/android
-        run: ./gradlew assembleRelease --no-daemon
+        # arm64-v8a only: every Android 13+ test device is arm64, and native (C++) compile time
+        # drops to about a quarter of the default four ABIs.
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
       - name: Name and checksum
         run: |
           SHORT=$(echo "$GITHUB_SHA" | cut -c1-7)
