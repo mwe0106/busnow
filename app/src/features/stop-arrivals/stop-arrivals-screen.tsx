@@ -19,7 +19,7 @@ import { StateView } from '@/components/state-view';
 import { AppText } from '@/components/text';
 import { Radius, Spacing, usePalette } from '@/constants/theme';
 import { now } from '@/lib/clock';
-import { parseStopParams, routeHref } from '@/lib/route-params';
+import { parseStopParams, routeHref, stopBoardHref } from '@/lib/route-params';
 import { formatKstTime, normalizeHm } from '@/lib/time-format';
 import { useWakingState } from '@/lib/use-waking-state';
 import { AlertSheet } from '@/features/alerts/alert-sheet';
@@ -218,6 +218,13 @@ export function StopArrivalsScreen({ params: raw }: { params: RawParams }) {
             label={t('stop.viewRoute')}
             onPress={() => router.push(routeHref(route.id, stop.id, stop.seq) as Href)}
           />
+          <Button
+            testID="view-stop-board"
+            variant="outlined"
+            fullWidth
+            label={t('board.allRoutes')}
+            onPress={() => router.push(stopBoardHref(stop.id, stop.ars_id) as Href)}
+          />
         </ScrollView>
         <AlertSheet
           visible={sheetOpen}
@@ -228,6 +235,8 @@ export function StopArrivalsScreen({ params: raw }: { params: RawParams }) {
           stopSeq={stop.seq}
           stopName={stop.name}
           arsId={stop.ars_id}
+          routeType={safeRouteType(route.type)}
+          direction={stop.direction}
           lastEtaSeconds={data?.first?.eta_seconds ?? null}
           onDuplicate={() => void queryClient.invalidateQueries({ queryKey: queryKeys.alerts('device') })}
         />

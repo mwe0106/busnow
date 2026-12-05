@@ -2,16 +2,19 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
-import type { ApiErrorCode } from '@/api/client';
+import { ApiError, type ApiErrorCode } from '@/api/client';
+import type { RouteType } from '@/api/types';
+import { RouteTypeBadge } from '@/components/badges';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
 import { useSnackbar } from '@/components/snackbar';
 import { AppText } from '@/components/text';
 import { ALERT_MINUTE_CHOICES, type AlertMinutes, DEFAULT_ALERT_MINUTES } from '@/constants/config';
-import { Spacing, usePalette } from '@/constants/theme';
+import { Radius, Spacing, usePalette } from '@/constants/theme';
 
-import { registerAlert } from './alert-service';
+import { cancelAlert, registerAlert } from './alert-service';
+import type { LocalAlert } from './alerts-store';
 
 type Props = {
   visible: boolean;
@@ -26,6 +29,14 @@ type Props = {
   lastEtaSeconds: number | null;
   /** Called after a 409 duplicate so the screen can re-sync the alert list. */
   onDuplicate?: () => void;
+  /** Route type and direction for the route context block (03 §10-4). */
+  routeType: RouteType;
+  direction?: string | null;
+  /**
+   * Opened from a row whose alert is already on (S08): show "Alert on · N min" with Turn off / Close
+   * instead of the choices, so one tap never turns an alert off (01 §4 S08).
+   */
+  activeAlert?: LocalAlert | null;
 };
 
 /** S05: choose 1/3/5/10 minutes (default 3) and register (03 §4 S05, 05 §2-4). */
@@ -93,17 +104,92 @@ export function AlertSheet(props: Props) {
     }
   };
 
-  const subtitle = `${props.routeName}${t('common.separator')}${props.stopName}${props.arsId ? ` (${props.arsId})` : ''}`;
+  const [turningOff, setTurningOff] = useState(false);
+  const turnOff = async (item: LocalAlert) => {
+    if (turningOff) return;
+    setTurningOff(true);
+    setErrorText(null);
+    try {
+      await cancelAlert(item);
+      close();
+      snackbar.show(t('alert.cancelled'));
+    } catch (error) {
+      setErrorText(t(`error.${error instanceof ApiError ? error.code : 'UNKNOWN'}`));
+    } finally {
+      setTurningOff(false);
+    }
+  };
+
+  // Route context block (03 §10-4): which route and stop this alert is for, read before choosing.
+  const stopLine = [
+    props.stopName,
+    props.arsId ? t('route.arsLabel', { ars: props.arsId }) : t('stopInfo.arsLabelNone'),
+  ].join(t('common.separator'));
+  const context = (
+    <View
+      testID="alert-sheet-context"
+      style={[styles.context, { backgroundColor: palette.surface }]}
+      accessible
+      accessibilityLabel={[
+        t('board.a11yRoute', { name: props.routeName, type: t(`routeType.${props.routeType}`) }),
+        props.direction ? t('route.toward', { name: props.direction }) : null,
+        stopLine,
+      ]
+        .filter(Boolean)
+        .join(', ')}>
+      <View style={styles.contextRow}>
+        <AppText variant="titleLarge">{props.routeName}</AppText>
+        <RouteTypeBadge type={props.routeType} />
+        {props.direction ? (
+          <AppText variant="bodyMedium" color="textSecondary">
+            {t('route.toward', { name: props.direction })}
+          </AppText>
+        ) : null}
+      </View>
+      <AppText variant="bodyMedium" color="textSecondary">
+        {stopLine}
+      </AppText>
+    </View>
+  );
+  const on = props.activeAlert ?? null;
+  const title = denied ? t('alert.permissionOff') : on ? t('board.sheetOnTitle', { name: props.routeName }) : t('alert.sheetTitle');
 
   return (
     <BottomSheet
       visible={props.visible}
-      title={denied ? t('alert.permissionOff') : t('alert.sheetTitle')}
-      subtitle={subtitle}
+      title={title}
+      titleA11yLabel={denied || on ? undefined : t('board.sheetTitleA11y', { name: props.routeName })}
+      context={context}
       onClose={close}
       testID="alert-sheet"
       closeTestID="alert-sheet-close">
-      {denied ? (
+      {on ? (
+        <View style={styles.gap}>
+          <View style={styles.onRow} accessible>
+            <Icon name="bell" size={20} color={palette.success} />
+            <AppText variant="bodyLarge" style={styles.flex}>
+              {t('alert.on', { min: on.alert.minutes_before })}
+            </AppText>
+          </View>
+          {errorText ? (
+            <View style={styles.errorRow} testID="alert-error" accessible accessibilityLiveRegion="polite">
+              <Icon name="warning" size={20} color={palette.danger} />
+              <AppText variant="bodyMedium" style={styles.flex}>
+                {errorText}
+              </AppText>
+            </View>
+          ) : null}
+          <Button
+            testID="alert-sheet-cancel"
+            variant="outlined"
+            fullWidth
+            label={t('alert.cancel')}
+            loading={turningOff}
+            onPress={() => void turnOff(on)}
+          />
+          <Button testID="alert-sheet-dismiss" variant="text" fullWidth label={t('board.dismiss')} onPress={close} />
+        </View>
+      ) : denied ? (
         <View style={styles.gap}>
           <AppText variant="bodyLarge" accessibilityLiveRegion="polite">
             {t('alert.permissionOffBody')}
@@ -176,4 +262,7 @@ const styles = StyleSheet.create({
   },
   radioDot: { width: 10, height: 10, borderRadius: 5 },
   errorRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  onRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, minHeight: 48 },
+  context: { borderRadius: Radius.md, padding: Spacing.md, gap: Spacing.xs },
+  contextRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.sm },
 });

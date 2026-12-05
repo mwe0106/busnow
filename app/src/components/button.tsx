@@ -16,6 +16,8 @@ type Props = {
   /** Why it is disabled; read by screen readers (03 §3-1). Show the same reason as visible text nearby. */
   disabledReason?: string;
   loading?: boolean;
+  /** Screen-reader hint for an enabled button (e.g. "Switches to the Stops tab"). */
+  hint?: string;
   testID?: string;
   fullWidth?: boolean;
 };
@@ -29,6 +31,7 @@ export function Button({
   disabled,
   disabledReason,
   loading,
+  hint,
   testID,
   fullWidth,
 }: Props) {
@@ -42,7 +45,7 @@ export function Button({
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityHint={disabled ? disabledReason : undefined}
+      accessibilityHint={disabled ? disabledReason : hint}
       accessibilityState={{ disabled: !!inactive, busy: !!loading }}
       disabled={inactive}
       onPress={onPress}

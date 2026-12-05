@@ -8,6 +8,9 @@ import { alertsActions, alertsStore, cleanupAlerts } from '@/features/alerts/ale
 import { configureNotifications } from '@/features/alerts/notifications';
 import { favoritesStore } from '@/features/favorites/favorites-store';
 import { recentStore } from '@/features/favorites/recent-store';
+import { favoriteStopsStore } from '@/features/favorites/favorite-stops-store';
+import { recentStopsStore } from '@/features/favorites/recent-stops-store';
+import { searchTabStore } from '@/features/search/search-tab-store';
 
 /**
  * Startup: restore language and local lists (shown without the server — NFR-05), drop finished
@@ -21,7 +24,14 @@ export function useAppBootstrap(): void {
 
   useEffect(() => {
     void (async () => {
-      await Promise.all([restoreLanguage(), favoritesStore.hydrate(), recentStore.hydrate()]);
+      await Promise.all([
+        restoreLanguage(),
+        favoritesStore.hydrate(),
+        recentStore.hydrate(),
+        favoriteStopsStore.hydrate(),
+        recentStopsStore.hydrate(),
+        searchTabStore.hydrate(),
+      ]);
       const alerts = await alertsStore.hydrate();
       alertsActions.replaceAll(cleanupAlerts(alerts, now()));
       ready.current = true;

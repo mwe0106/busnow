@@ -22,7 +22,7 @@ from app.middleware import (
     Sleep,
     StartupTimer,
 )
-from app.routers import alerts, meta, routes
+from app.routers import alerts, meta, routes, stops
 from app.service import BusService
 from app.sources.factory import build_source
 
@@ -58,7 +58,10 @@ def create_app(
         if settings.mode is not Mode.DUMMY and http is None:
             owned_http = httpx.AsyncClient()
         source = build_source(settings, clock, http or owned_http)
-        bus_service = BusService(settings, source, TtlCache())
+        cache = TtlCache(
+            prune_above=settings.cache_max_entries, max_entries=settings.cache_max_entries
+        )
+        bus_service = BusService(settings, source, cache)
         app.state.bus_service = bus_service
         app.state.alert_service = AlertService(
             settings, store, bus_service, source, clock, notifier or LogNotifier()
@@ -86,6 +89,7 @@ def create_app(
     install_error_handlers(app)
     app.include_router(meta.router)
     app.include_router(routes.router)
+    app.include_router(stops.router)
     app.include_router(alerts.router)
 
     # Added last = outermost: the size limit runs before anything else reads the body.

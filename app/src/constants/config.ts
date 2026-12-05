@@ -11,6 +11,8 @@ export const SEARCH_DEBOUNCE_MS = 300;
 
 export const MAX_RECENT = 10;
 export const MAX_FAVORITES = 20;
+export const MAX_FAVORITE_STOPS = 20;
+export const MAX_RECENT_STOPS = 10;
 export const MAX_LOCAL_ALERTS = 20;
 export const MAX_ACTIVE_ALERTS = 5;
 export const ALERT_MINUTE_CHOICES = [1, 3, 5, 10] as const;

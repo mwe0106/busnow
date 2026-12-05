@@ -2,7 +2,8 @@
  * The app's only Text/TextInput. Fixes maxFontSizeMultiplier in one place (03 §2-5: system font
  * scaling up to 200 %) and applies typography tokens. Never pass allowFontScaling={false}.
  */
-import { Text, TextInput, type TextInputProps, type TextProps } from 'react-native';
+import type { Ref } from 'react';
+import { type HostInstance, Text, TextInput, type TextInputProps, type TextProps } from 'react-native';
 
 import { type ColorName, Typography, type TypographyVariant, usePalette } from '@/constants/theme';
 
@@ -13,6 +14,8 @@ type AppTextProps = TextProps & {
   color?: ColorName;
   /** Numbers that change every 15 s keep a fixed width (03 §2-5). */
   tabular?: boolean;
+  /** React 19 passes `ref` as a prop; forwarded to Text (e.g. to move screen-reader focus). */
+  ref?: Ref<HostInstance>;
 };
 
 export function AppText({ variant = 'bodyLarge', color = 'text', tabular, style, ...rest }: AppTextProps) {

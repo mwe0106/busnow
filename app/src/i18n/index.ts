@@ -1,5 +1,5 @@
 import { getLocales } from 'expo-localization';
-import i18n, { changeLanguage } from 'i18next';
+import i18n, { changeLanguage, getFixedT } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
 import { detectLanguage } from './detect-language';
@@ -42,6 +42,14 @@ export async function restoreLanguage(): Promise<void> {
   const setting = await languageStore.hydrate();
   const lang = resolveLanguage(setting);
   if (i18n.language !== lang) await changeLanguage(lang);
+}
+
+/**
+ * Example stop name for the stop search hints. Stop names are shown in the Korean original in every
+ * language (NFR-12), so the example is always the Korean name (03 §10-6 "e.g. 광화문, 01234").
+ */
+export function exampleStopName(): string {
+  return getFixedT('ko')('stopSearch.exampleStop');
 }
 
 export default i18n;

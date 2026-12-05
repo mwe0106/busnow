@@ -2,7 +2,7 @@
  * Deep-link / route parameter validation (02 §8-2, SEC-21). Invalid → the screen shows "not found"
  * without making a request. Arrays (repeated query keys) are rejected.
  */
-import { isNumericId, parseSeq } from '@/constants/validation';
+import { isArsId, isNumericId, parseSeq } from '@/constants/validation';
 
 type Raw = string | string[] | undefined;
 
@@ -45,4 +45,21 @@ export function routeHref(routeId: string, stopId?: string | null, seq?: number 
 
 export function stopHref(routeId: string, stopId: string, seq: number): string {
   return `/routes/${routeId}/stops/${stopId}?seq=${seq}`;
+}
+
+export type StopBoardParams = { stopId: string; arsHint: string | null };
+
+/**
+ * S08 deep link `/stops/{stopId}?ars=` (EX-21, 05 §16-3). Invalid stop id → null (no request).
+ * `ars` is only a lookup hint: a malformed value is ignored rather than blocking the screen.
+ */
+export function parseStopBoardParams(raw: { stopId?: Raw; ars?: Raw }): StopBoardParams | null {
+  const stopId = single(raw.stopId);
+  if (!isNumericId(stopId)) return null;
+  const ars = single(raw.ars);
+  return { stopId, arsHint: isArsId(ars) ? ars : null };
+}
+
+export function stopBoardHref(stopId: string, arsId?: string | null): string {
+  return `/stops/${stopId}${isArsId(arsId) ? `?ars=${arsId}` : ''}`;
 }

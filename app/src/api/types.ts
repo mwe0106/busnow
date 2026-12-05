@@ -24,6 +24,11 @@ export type AlertCreate = Schemas['AlertCreate'];
 export type AlertList = Schemas['AlertList'];
 export type AlertStatus = Schemas['AlertStatus'];
 export type ErrorBody = Schemas['ErrorBody'];
+export type StopSummary = Schemas['StopSummary'];
+export type StopRouteRef = Schemas['StopRouteRef'];
+export type StopBoard = Schemas['StopBoard'];
+export type StopBoardRow = Schemas['StopBoardRow'];
+export type StopBoardRowStatus = Schemas['StopBoardRowStatus'];
 
 const ROUTE_TYPES: readonly RouteType[] = [
   'airport', 'village', 'trunk', 'branch', 'circular', 'express', 'night', 'incheon', 'gyeonggi', 'other',
@@ -40,6 +45,11 @@ export function safeCongestion(value: unknown): Congestion {
 }
 export function safeServiceStatus(value: unknown): ServiceStatus {
   return SERVICE_STATUSES.includes(value as ServiceStatus) ? (value as ServiceStatus) : 'unknown';
+}
+
+/** Unknown row status from a newer server is treated as an error row (02 §10-2). */
+export function safeRowStatus(value: unknown): StopBoardRowStatus {
+  return value === 'ok' ? 'ok' : 'error';
 }
 
 /** Data modes that serve fake or recorded data → "demo data" badge (D5). */

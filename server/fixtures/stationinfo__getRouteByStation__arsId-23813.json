@@ -1,0 +1,8 @@
+{
+  "operation": "stationinfo/getRouteByStation",
+  "params": {
+    "arsId": "23813"
+  },
+  "status": 200,
+  "body": "{\"comMsgHeader\":{\"responseMsgID\":null,\"responseTime\":null,\"errMsg\":null,\"successYN\":null,\"returnCode\":null,\"requestMsgID\":null},\"msgHeader\":{\"headerMsg\":\"정상적으로 처리되었습니다.\",\"headerCd\":\"0\",\"itemCount\":0},\"msgBody\":{\"itemList\":[{\"busRouteId\":\"100100509\",\"busRouteNm\":\"6020\",\"busRouteAbrv\":\"6020\",\"length\":\"143\",\"busRouteType\":\"1\",\"stBegin\":\"역삼역\",\"stEnd\":\"인천공항\",\"term\":\"60\",\"nextBus\":\"10\",\"firstBusTm\":\"20250801000000\",\"lastBusTm\":\"20250801000000\",\"firstBusTmLow\":\"              \",\"lastBusTmLow\":\"              \"}]}}"
+}

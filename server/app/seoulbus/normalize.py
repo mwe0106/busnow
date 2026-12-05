@@ -16,6 +16,7 @@ from app.schemas import (
     RouteSummary,
     RouteType,
     Stop,
+    StopRouteRef,
 )
 
 Item = dict[str, Any]
@@ -39,6 +40,8 @@ CONGESTION = {
 }
 
 NIGHT_ROUTE_NAME = re.compile(r"^N\d+")
+ARS_ID = re.compile(r"^[0-9]{5}$")
+MAX_STOP_SEQ = 500
 ETA_PATTERN = re.compile(r"(?:(\d+)분)?\s*(?:(\d+)초)?\s*후")
 STOPS_AWAY_PATTERN = re.compile(r"\[(\d+)번째 전\]")
 
@@ -153,9 +156,10 @@ def arrival(item: Item, n: int) -> Arrival | None:
         return None
     stops_away = STOPS_AWAY_PATTERN.search(message)
     # reride_Num carries congestion only when rerdie_Div is "4" (upstream spelling).
+    # getArrInfoByRoute spells them reride_Num/rerdie_Div, getStationByUid rerideNum/rerdieDiv.
     congestion = (
-        CONGESTION.get(text(item, f"reride_Num{n}") or "", Congestion.UNKNOWN)
-        if text(item, f"rerdie_Div{n}") == "4"
+        CONGESTION.get(text(item, f"reride_Num{n}", f"rerideNum{n}") or "", Congestion.UNKNOWN)
+        if text(item, f"rerdie_Div{n}", f"rerdieDiv{n}") == "4"
         else Congestion.UNKNOWN
     )
     return Arrival(
@@ -185,3 +189,41 @@ def eta_from_message(message: str) -> int | None:
         return None
     minutes, seconds = (int(g) if g else 0 for g in match.groups())
     return minutes * 60 + seconds
+
+
+# --- stops (stationinfo/*, docs/04 §13-6) -------------------------------------------------------
+
+
+def ars_id(item: Item) -> str | None:
+    """5-digit stop number, or None for blanks, "0", "-" and other placeholders."""
+    value = text(item, "arsId")
+    return value if value is not None and ARS_ID.fullmatch(value) else None
+
+
+def stop_route_ref(item: Item) -> StopRouteRef | None:
+    """Route of a getStationByUid row; None without a route id."""
+    route_id = text(item, "busRouteId")
+    if route_id is None:
+        return None
+    name = text(item, "rtNm", "busRouteAbrv", "busRouteNm") or ""
+    return StopRouteRef(id=route_id, name=name, type=route_type(text(item, "routeType"), name))
+
+
+def stop_seq(item: Item) -> int | None:
+    seq = integer(item, "staOrd")
+    return seq if seq is not None and 1 <= seq <= MAX_STOP_SEQ else None
+
+
+def board_route_summary(item: Item, known: RouteSummary | None) -> RouteSummary:
+    """Route summary of a getStationByUid row. Terminal names only come from `known`."""
+    ref = stop_route_ref(item)
+    return RouteSummary(
+        id=ref.id if ref else "",
+        name=ref.name if ref else "",
+        type=ref.type if ref else RouteType.OTHER,
+        start_stop_name=known.start_stop_name if known else "",
+        end_stop_name=known.end_stop_name if known else "",
+        first_bus_time=clock(text(item, "firstTm")),
+        last_bus_time=clock(text(item, "lastTm")),
+        interval_min=integer(item, "term"),
+    )

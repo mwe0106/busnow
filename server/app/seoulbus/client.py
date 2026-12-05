@@ -4,17 +4,21 @@ Responsibilities:
 - attach the data.go.kr service key (Decoding or Encoding variant),
 - request JSON, but also accept XML bodies,
 - turn the upstream message header into either a list of item dicts or an ApiError,
-- count calls per operation per KST day (dev accounts get ~1,000 per operation),
+- count calls per operation per KST day (dev accounts get ~1,000 per operation) and refuse to
+  call once the daily budget is spent (docs/04 §14-1),
 - record / replay raw responses (see fixtures.py).
 
 It returns raw upstream items. Field mapping into the app's schema lives in normalize.py.
 """
 
 import json
+import logging
 import re
 import xml.etree.ElementTree as ET
 from collections import Counter
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from enum import StrEnum
 from typing import Any
 from urllib.parse import quote, unquote, urlencode
 
@@ -26,6 +30,16 @@ from app.seoulbus.fixtures import FixtureStore
 
 KST = timedelta(hours=9)
 
+logger = logging.getLogger("busnow.upstream")
+
+
+class CallPriority(StrEnum):
+    """Which daily budget an upstream call spends (docs/04 §14-1)."""
+
+    NORMAL = "normal"  # boards, buses, arrivals, route detail/path, timetables
+    SEARCH = "search"  # route search, stop name search, stop number search
+
+
 # Upstream header codes. "0" is success; "4" is "no result" and means an empty list, not an error.
 OK_CODES = {"0"}
 EMPTY_CODES = {"4"}
@@ -36,18 +50,49 @@ QUOTA_PATTERN = re.compile(r"LIMITED NUMBER|EXCEEDS|초과|Too Many", re.IGNOREC
 
 
 class UsageCounter:
-    def __init__(self) -> None:
+    """Upstream calls per operation per KST day: what /health shows and what the budget checks."""
+
+    def __init__(self, now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> None:
+        self._now = now
         self._day = ""
         self._counts: Counter[str] = Counter()
+        self._search: Counter[str] = Counter()
+        self._warned: set[tuple[str, CallPriority]] = set()
 
     def _today(self) -> str:
-        return (datetime.now(UTC) + KST).strftime("%Y-%m-%d")
+        return (self._now() + KST).strftime("%Y-%m-%d")
 
-    def add(self, operation: str) -> None:
+    def _roll(self) -> None:
         today = self._today()
         if today != self._day:
-            self._day, self._counts = today, Counter()
+            self._day, self._counts, self._search = today, Counter(), Counter()
+            self._warned = set()
+
+    def add(self, operation: str, priority: CallPriority = CallPriority.NORMAL) -> None:
+        self._roll()
         self._counts[operation] += 1
+        if priority is CallPriority.SEARCH:
+            self._search[operation] += 1
+
+    def try_spend(
+        self, operation: str, priority: CallPriority, *, daily_budget: int, search_budget: int
+    ) -> bool:
+        """Count one call if the budget allows it. No await in between: safe under asyncio."""
+        self._roll()
+        allowed = self._counts[operation] < daily_budget and (
+            priority is not CallPriority.SEARCH or self._search[operation] < search_budget
+        )
+        if allowed:
+            self.add(operation, priority)
+        elif (operation, priority) not in self._warned:
+            self._warned.add((operation, priority))
+            logger.warning(
+                "daily upstream budget reached: %s (%s), answering UPSTREAM_QUOTA until %s ends",
+                operation,
+                priority.value,
+                self._day,
+            )
+        return allowed
 
     def snapshot(self) -> dict[str, Any]:
         if self._today() != self._day:
@@ -62,19 +107,25 @@ class SeoulBusClient:
         self._fixtures = FixtureStore(settings.fixture_dir)
         self.usage = UsageCounter()
 
-    async def items(self, operation: str, **params: str) -> list[dict[str, Any]]:
+    async def items(
+        self, operation: str, /, *, priority: CallPriority = CallPriority.NORMAL, **params: str
+    ) -> list[dict[str, Any]]:
         """Call `operation` (e.g. "busRouteInfo/getBusRouteList") and return its item list.
+
+        `priority` picks the daily budget the call spends in live/record (docs/04 §14-1).
 
         Error messages never carry the request URL or the service key (they reach API responses
         and logs), even when the upstream echoes the key back in its error body.
         """
         try:
-            return await self._items(operation, params)
+            return await self._items(operation, params, priority)
         except ApiError as exc:
             exc.message = redact_key(exc.message, self._settings.service_key)
             raise
 
-    async def _items(self, operation: str, params: dict[str, str]) -> list[dict[str, Any]]:
+    async def _items(
+        self, operation: str, params: dict[str, str], priority: CallPriority
+    ) -> list[dict[str, Any]]:
         mode = self._settings.mode
         if mode is Mode.REPLAY:
             recorded = self._fixtures.load(operation, params)
@@ -82,12 +133,14 @@ class SeoulBusClient:
                 raise ReplayMiss(f"no fixture for {operation} {params}")
             return parse_body(recorded.status, recorded.body)
 
-        status, body = await self._fetch(operation, params)
+        status, body = await self._fetch(operation, params, priority)
         if mode is Mode.RECORD:
             self._fixtures.save(operation, params, status, body)
         return parse_body(status, body)
 
-    async def _fetch(self, operation: str, params: dict[str, str]) -> tuple[int, str]:
+    async def _fetch(
+        self, operation: str, params: dict[str, str], priority: CallPriority
+    ) -> tuple[int, str]:
         key = self._settings.service_key
         if not key:
             raise UpstreamAuth("BUSNOW_SERVICE_KEY is not set")
@@ -97,7 +150,13 @@ class SeoulBusClient:
         # must be encoded exactly once. Build the query string by hand so both work.
         encoded_key = key if "%" in key else urlencode({"k": key})[2:]
         url = f"{base}?serviceKey={encoded_key}&{urlencode(query)}"
-        self.usage.add(operation)
+        if not self.usage.try_spend(
+            operation,
+            priority,
+            daily_budget=self._settings.upstream_daily_budget,
+            search_budget=self._settings.upstream_search_budget,
+        ):
+            raise UpstreamQuota(f"daily upstream budget reached: {operation}")
         try:
             response = await self._http.get(url, timeout=self._settings.upstream_timeout_s)
         except httpx.HTTPError as exc:

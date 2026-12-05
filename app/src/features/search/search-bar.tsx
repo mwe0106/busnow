@@ -6,18 +6,31 @@ import { AppText, AppTextInput } from '@/components/text';
 import { SEARCH_MAX_LENGTH } from '@/constants/validation';
 import { Radius, Spacing, TOUCH_TARGET, Typography, usePalette } from '@/constants/theme';
 
-/** Search field (03 §3-2): label separate from placeholder, clear button 48, inline error. */
+/**
+ * Line under the field (03 §10-1): `helper` = always-on hint, `info` = guidance that is not an error
+ * (H18), `error` = invalid input (danger color + 2 px border). Read once when it changes.
+ */
+export type SearchMessage = { tone: 'helper' | 'info' | 'error'; text: string };
+
+/** Search field (03 §3-2): label separate from placeholder, clear button 48, inline message. */
 export function SearchBar({
   value,
   onChange,
-  invalid,
+  placeholder,
+  label,
+  autoCapitalize = 'characters',
+  message,
 }: {
   value: string;
   onChange: (text: string) => void;
-  invalid: boolean;
+  placeholder: string;
+  label: string;
+  autoCapitalize?: 'characters' | 'none';
+  message?: SearchMessage | null;
 }) {
   const { t } = useTranslation();
   const palette = usePalette();
+  const invalid = message?.tone === 'error';
   return (
     <View style={styles.wrap}>
       <View
@@ -34,13 +47,13 @@ export function SearchBar({
           testID="search-input"
           value={value}
           onChangeText={onChange}
-          placeholder={t('search.placeholder')}
+          placeholder={placeholder}
           placeholderTextColor={palette.textSecondary}
           maxLength={SEARCH_MAX_LENGTH}
           autoCorrect={false}
-          autoCapitalize="characters"
+          autoCapitalize={autoCapitalize}
           returnKeyType="search"
-          accessibilityLabel={t('search.label')}
+          accessibilityLabel={label}
           style={[styles.input, Typography.bodyLarge, { color: palette.text }]}
         />
         {value.length > 0 ? (
@@ -54,11 +67,19 @@ export function SearchBar({
           </Pressable>
         ) : null}
       </View>
-      {invalid ? (
-        <View style={styles.errorRow} testID="search-error" accessible accessibilityLiveRegion="polite">
-          <Icon name="warning" size={16} color={palette.danger} />
-          <AppText variant="bodySmall" color="danger">
-            {t('search.invalidChars')}
+      {message ? (
+        <View
+          style={styles.messageRow}
+          testID={message.tone === 'error' ? 'search-error' : 'search-help'}
+          accessible
+          accessibilityLiveRegion="polite">
+          {message.tone === 'error' ? <Icon name="warning" size={16} color={palette.danger} /> : null}
+          {message.tone === 'info' ? <Icon name="info" size={16} color={palette.textSecondary} /> : null}
+          <AppText
+            variant="bodySmall"
+            color={message.tone === 'error' ? 'danger' : message.tone === 'info' ? 'text' : 'textSecondary'}
+            style={styles.shrink}>
+            {message.text}
           </AppText>
         </View>
       ) : null}
@@ -67,7 +88,7 @@ export function SearchBar({
 }
 
 const styles = StyleSheet.create({
-  wrap: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.lg, paddingBottom: Spacing.sm, gap: Spacing.xs },
+  wrap: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.md, paddingBottom: Spacing.sm, gap: Spacing.xs },
   field: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -78,5 +99,6 @@ const styles = StyleSheet.create({
   },
   input: { flex: 1, minHeight: TOUCH_TARGET, paddingVertical: Spacing.sm },
   clear: { minWidth: TOUCH_TARGET, minHeight: TOUCH_TARGET, alignItems: 'center', justifyContent: 'center' },
-  errorRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
+  messageRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
+  shrink: { flexShrink: 1 },
 });

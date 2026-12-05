@@ -5,7 +5,7 @@ import { errorCodeOf } from '@/api/client';
 import { Radius, Spacing, usePalette } from '@/constants/theme';
 
 import { Button } from './button';
-import { Icon } from './icon';
+import { Icon, type IconName } from './icon';
 import { SkeletonRows } from './skeleton';
 import { AppText } from './text';
 
@@ -17,7 +17,7 @@ type Props =
       kind: 'empty';
       title: string;
       description?: string;
-      action?: { label: string; onPress: () => void };
+      action?: { label: string; onPress: () => void; testID?: string; hint?: string; icon?: IconName };
       /** The empty state is the answer to something the user just did (e.g. a search) → read it (07 F-F02). */
       announce?: boolean;
     }
@@ -70,7 +70,16 @@ export function StateView(props: Props) {
               </AppText>
             ) : null}
           </View>
-          {props.action ? <Button variant="outlined" label={props.action.label} onPress={props.action.onPress} /> : null}
+          {props.action ? (
+            <Button
+              variant="outlined"
+              label={props.action.label}
+              onPress={props.action.onPress}
+              testID={props.action.testID}
+              hint={props.action.hint}
+              icon={props.action.icon}
+            />
+          ) : null}
         </View>
       );
     case 'waking':
