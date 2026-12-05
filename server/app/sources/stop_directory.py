@@ -2,6 +2,9 @@
 
 The stop board needs arsId but the API keys stops by stId. Every response that carries both
 (name search, getStationByUid, getStaionByRoute) is remembered here for a day.
+
+It also remembers which stops each stop number (arsId) belongs to, as getStationByUid answered,
+so a hint that names another stop is turned away without an upstream call (docs/04 §14-3).
 """
 
 import time
@@ -32,6 +35,7 @@ class StopDirectory:
         self._max = max_entries
         self._clock = clock
         self._entries: dict[str, tuple[float, KnownStop]] = {}
+        self._ars_owners: dict[str, tuple[float, frozenset[str]]] = {}
 
     def get(self, stop_id: str) -> KnownStop | None:
         hit = self._entries.get(stop_id)
@@ -51,12 +55,30 @@ class StopDirectory:
         if len(self._entries) > self._max:
             self._shrink()
 
+    def ars_owners(self, ars_id: str) -> frozenset[str] | None:
+        """Stop ids that getStationByUid listed for `ars_id`, or None if not asked recently."""
+        hit = self._ars_owners.get(ars_id)
+        if hit is None or hit[0] <= self._clock():
+            return None
+        return hit[1]
+
+    def remember_ars_owners(self, ars_id: str, stop_ids: frozenset[str], ttl_s: float) -> None:
+        if not ars_id:
+            return
+        self._ars_owners.pop(ars_id, None)
+        self._ars_owners[ars_id] = (self._clock() + ttl_s, stop_ids)
+        if len(self._ars_owners) > self._max:
+            self._shrink_map(self._ars_owners)
+
     def _shrink(self) -> None:
+        self._shrink_map(self._entries)
+
+    def _shrink_map(self, entries: dict[str, tuple[float, object]]) -> None:
         now = self._clock()
-        for key in [k for k, (expires, _) in self._entries.items() if expires <= now]:
-            del self._entries[key]
-        while len(self._entries) > self._max:
-            del self._entries[next(iter(self._entries))]
+        for key in [k for k, (expires, _) in entries.items() if expires <= now]:
+            del entries[key]
+        while len(entries) > self._max:
+            del entries[next(iter(entries))]
 
     def __len__(self) -> int:
         return len(self._entries)

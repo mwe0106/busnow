@@ -189,11 +189,6 @@ async def test_board_methods__SEC27(night_api):
 # --- SEC-26 abuse: request volume -----------------------------------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="F-B11 (낮음): every distinct valid stop query (and route query) is cached for 24 h "
-    "with no size cap; TtlCache only prunes expired entries, so distinct queries grow memory",
-)
 async def test_search_cache_has_a_size_cap__SEC26(night_api):
     app, api = night_api
     for i in range(1500):
@@ -232,12 +227,6 @@ async def test_board_upstream_calls_are_shared_per_slot__SEC26():
     assert route.call_count == 1
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="F-B12 (중간, live 전환 전): a hint that points at another stop answers 404, which is "
-    "not cached, so repeating one request spends one upstream getStationByUid call each time "
-    "(the same daily quota the boards and ARS search use)",
-)
 @respx.mock
 async def test_wrong_hint_does_not_spend_quota_on_every_request__SEC26():
     route = respx.get(url__startswith=UPSTREAM).mock(

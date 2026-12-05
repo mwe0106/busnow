@@ -57,7 +57,7 @@ Errors are always `{"code", "message"}`: `NOT_FOUND`, `VALIDATION_ERROR`, `PAYLO
 | Mode | Behaviour |
 |---|---|
 | `dummy` (default) | Generated data, pure function of the clock. 13 routes (`990000001`–`990000013`), incl. error routes `990000011` (502), `990000012` (503), `990000013` (502 in 1 of 4 15-second slots). Stop demo ids: `991000001` (4 routes), `991000247` (running + night + suspended), `991000022` / `991000028` (error rows), `991000363` (whole board fails in E03's failing slot), `991000900` (no routes), `991000998` (502), `991000999` (503). |
-| `live` | Calls the public API with `BUSNOW_SERVICE_KEY`. Responses cached (15 s realtime, 24 h static) with single-flight. |
+| `live` | Calls the public API with `BUSNOW_SERVICE_KEY`. Responses cached (15 s realtime, 24 h static, 5 min for not-found and empty searches) with single-flight. A per-operation daily budget stops upstream calls before the shared quota runs out (see below). |
 | `record` | Like live, and saves each response to `fixtures/` (never the key). |
 | `replay` | Serves `fixtures/` only. |
 
@@ -68,7 +68,15 @@ ASCII parameter values as they are and percent-encode anything else per UTF-8 by
 
 Stop board in real data needs the stop number (`arsId`): the server remembers it from earlier
 search / route-detail / board answers for a day; otherwise the app's `ars_id` hint is used, and
-without either the board is 404.
+without either the board is 404. Every `getStationByUid` answer also records which stops own that
+stop number, so a hint naming another stop is answered 404 without another upstream call.
+
+Upstream quota guard (live/record): the dev account allows ~1,000 calls per operation per day,
+shared by every user. Once an operation has made `BUSNOW_UPSTREAM_DAILY_BUDGET` calls today (KST),
+or search calls on it (route search, stop name / number search) have made
+`BUSNOW_UPSTREAM_SEARCH_BUDGET`, the server stops calling it and answers 503 `UPSTREAM_QUOTA`;
+answers already cached keep being served. The count is the one `/health` shows in
+`upstream_calls` and lives in process memory (a restart starts from zero). See docs/04 §14.
 
 `tests/golden/dummy_before_stops.json` pins dummy buses and arrivals from before the stop search
 round; do not regenerate it (see `tests/test_dummy_golden.py`).
@@ -90,6 +98,10 @@ round; do not regenerate it (see `tests/test_dummy_golden.py`).
 | `BUSNOW_ALERT_RETENTION_H` | 24 | ended alerts are deleted after this |
 | `BUSNOW_MAX_BODY_BYTES` | 1024 | request body limit |
 | `BUSNOW_TTL_REALTIME_S` / `BUSNOW_TTL_STATIC_S` | 15 / 86400 | cache TTLs |
+| `BUSNOW_TTL_NEGATIVE_S` | 300 | cache TTL for not-found answers and empty search results |
+| `BUSNOW_CACHE_MAX_ENTRIES` | 1000 | response cache size; least recently used entries are dropped first |
+| `BUSNOW_UPSTREAM_DAILY_BUDGET` | 900 | live/record: upstream calls per operation per KST day, then 503 `UPSTREAM_QUOTA` |
+| `BUSNOW_UPSTREAM_SEARCH_BUDGET` | 300 | live/record: of those, calls made for searches per operation per day |
 | `BUSNOW_UPSTREAM_BASE_URL`, `BUSNOW_UPSTREAM_TIMEOUT_S`, `BUSNOW_FIXTURE_DIR`, `BUSNOW_DAILY_QUOTA_PER_OPERATION` | | real data |
 
 Alerts live in process memory and vanish on restart. No CORS middleware (the client is a native

@@ -3,7 +3,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Literal
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -34,8 +34,18 @@ class Settings(BaseSettings):
     ttl_realtime_s: int = 15
     ttl_static_s: int = 24 * 60 * 60
 
+    # Not-found answers and empty search results (docs/04 §14-2).
+    ttl_negative_s: int = Field(default=5 * 60, ge=0)
+    # Shared response cache size; least recently used entries go first (docs/04 §14-4).
+    cache_max_entries: int = Field(default=1000, ge=1)
+
     # Dev account limit per operation per day (data.go.kr). Used for /health reporting only.
     daily_quota_per_operation: int = 1000
+    # live/record: upstream calls allowed per operation per KST day before answering
+    # UPSTREAM_QUOTA without calling (cached answers keep being served). Search calls have their
+    # own lower cap so they cannot eat the realtime share (docs/04 §14-1).
+    upstream_daily_budget: int = Field(default=900, ge=0)
+    upstream_search_budget: int = Field(default=300, ge=0)
 
     # --- dummy mode only ---
     # Start the dummy clock at this instant (naive values are read as KST).

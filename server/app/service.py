@@ -1,4 +1,8 @@
-"""Bus use cases: cache policy and ordering on top of any BusDataSource."""
+"""Bus use cases: cache policy and ordering on top of any BusDataSource.
+
+Not-found answers and empty search results are cached for `ttl_negative_s` (docs/04 §14-2), except
+the stop board's not-found, which depends on the hint and is handled by the source (§14-3).
+"""
 
 from app.cache import TtlCache
 from app.config import Settings
@@ -22,6 +26,7 @@ class BusService:
         self._settings = settings
         self.source = source
         self._cache = cache
+        self._negative_ttl = settings.ttl_negative_s
 
     async def search_routes(self, query: str) -> list[RouteSummary]:
         query = query.strip()
@@ -35,13 +40,16 @@ class BusService:
             )
             return ordered[:MAX_SEARCH_RESULTS]
 
-        return await self._cache.get_or_load(f"search:{query}", self._settings.ttl_static_s, load)
+        return await self._cache.get_or_load(
+            f"search:{query}", self._settings.ttl_static_s, load, empty_ttl_s=self._negative_ttl
+        )
 
     async def route_detail(self, route_id: str) -> RouteDetail:
         return await self._cache.get_or_load(
             f"route:{route_id}",
             self._settings.ttl_static_s,
             lambda: self.source.route_detail(route_id),
+            negative_ttl_s=self._negative_ttl,
         )
 
     async def route_path(self, route_id: str) -> RoutePath:
@@ -49,6 +57,7 @@ class BusService:
             f"path:{route_id}",
             self._settings.ttl_static_s,
             lambda: self.source.route_path(route_id),
+            negative_ttl_s=self._negative_ttl,
         )
 
     async def route_buses(self, route_id: str) -> RouteBuses:
@@ -65,6 +74,7 @@ class BusService:
             f"arrivals:{route_id}:{stop_id}:{stop_seq}:{slot}",
             self._settings.ttl_realtime_s,
             lambda: self.source.stop_arrivals(route_id, stop_id, stop_seq),
+            negative_ttl_s=self._negative_ttl,
         )
 
     # --- stops (docs/02 §10-3) ---
@@ -76,13 +86,17 @@ class BusService:
             return sort_stop_results(await self.source.search_stops(kind, norm), norm)
 
         return await self._cache.get_or_load(
-            f"stops:q:{kind}:{norm.casefold()}", self._settings.ttl_static_s, load
+            f"stops:q:{kind}:{norm.casefold()}",
+            self._settings.ttl_static_s,
+            load,
+            empty_ttl_s=self._negative_ttl,
         )
 
     async def stop_board(self, stop_id: str, ars_hint: str | None = None) -> StopBoard:
         """One shared computation (one upstream call) per stop per realtime slot (NFR-19).
 
-        The hint is not part of the key: it only locates the same stop.
+        The hint is not part of the key: it only locates the same stop. For the same reason a
+        not-found is not cached here (a wrong hint must not hide the stop from a right one).
         """
         slot = self.source.realtime_cache_slot()
 

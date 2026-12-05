@@ -21,7 +21,7 @@ from app.schemas import (
     StopSummary,
 )
 from app.seoulbus import normalize
-from app.seoulbus.client import SeoulBusClient
+from app.seoulbus.client import CallPriority, SeoulBusClient
 from app.sources.status import timetable_status
 from app.sources.stop_directory import KnownStop, StopDirectory
 from app.stopboard import (
@@ -45,12 +45,16 @@ class SeoulBusSource:
         self._clock = clock
         # Timetables for service_status. Separate from BusService's cache on purpose: the source
         # must not depend on the service layer.
-        self._timetables = TtlCache()
+        self._timetables = TtlCache(
+            prune_above=settings.cache_max_entries, max_entries=settings.cache_max_entries
+        )
         # stId -> arsId and friends, for the stop board (02 §10-7-3).
         self._stops = StopDirectory(settings.ttl_static_s)
 
     async def search_routes(self, query: str) -> list[RouteSummary]:
-        items = await self._client.items("busRouteInfo/getBusRouteList", strSrch=query)
+        items = await self._client.items(
+            "busRouteInfo/getBusRouteList", priority=CallPriority.SEARCH, strSrch=query
+        )
         return [normalize.route_summary(i) for i in items]
 
     async def route_detail(self, route_id: str) -> RouteDetail:
@@ -103,14 +107,15 @@ class SeoulBusSource:
 
     async def search_stops(self, kind: StopQueryKind, norm: str) -> list[StopSummary]:
         if kind is StopQueryKind.ARS:
-            items = await self._client.items(STATION_BY_UID, arsId=norm)
-            by_stop: dict[str, list[dict[str, Any]]] = {}
-            for item in items:
-                if normalize.ars_id(item) == norm and normalize.text(item, "stId"):
-                    by_stop.setdefault(normalize.text(item, "stId") or "", []).append(item)
+            items = await self._station_by_uid(norm, CallPriority.SEARCH)
+            by_stop = {
+                stop_id: rows
+                for stop_id, rows in _group_by_stop(items).items()
+                if normalize.ars_id(rows[0]) == norm
+            }
             return [self._board_summary(stop_id, rows) for stop_id, rows in by_stop.items()]
 
-        items = await self._client.items(STATION_BY_NAME, stSrch=norm)
+        items = await self._client.items(STATION_BY_NAME, priority=CallPriority.SEARCH, stSrch=norm)
         found = []
         for item in items:
             stop_id = normalize.text(item, "stId")
@@ -141,10 +146,22 @@ class SeoulBusSource:
         ars = (known.ars_id if known else None) or ars_hint
         if ars is None:
             raise NotFound("stop not found")
-        items = await self._client.items(STATION_BY_UID, arsId=ars)
-        rows_raw = [i for i in items if normalize.text(i, "stId") == stop_id]
+        if known is None:
+            owners = self._stops.ars_owners(ars)
+            if owners is not None and stop_id not in owners:
+                # The hint was looked up recently and names other stops (docs/04 §14-3).
+                raise NotFound("stop not found")
+        items = await self._station_by_uid(ars, CallPriority.NORMAL)
+        groups = _group_by_stop(items)
+        rows_raw = groups.get(stop_id, [])
+        # Learn every stop in the answer, not only the one asked for (a wrong hint then names
+        # them all, and those stops later resolve without a hint).
+        for other_id, other_rows in groups.items():
+            if other_id != stop_id:
+                self._board_summary(other_id, other_rows)
         now = iso_kst(self._clock.now())
         if not rows_raw:
+            known = self._stops.get(stop_id)
             if items or known is None or known.name is None:
                 raise NotFound("stop not found")  # unknown stop, or the hint names another stop
             return StopBoard(stop=self._known_summary(stop_id, known), fetched_at=now, rows=[])
@@ -152,6 +169,14 @@ class SeoulBusSource:
         if not rows:
             raise UpstreamUnavailable("stop board rows had no route id or stop seq")
         return StopBoard(stop=self._board_summary(stop_id, rows_raw), fetched_at=now, rows=rows)
+
+    async def _station_by_uid(self, ars: str, priority: CallPriority) -> list[dict[str, Any]]:
+        """getStationByUid, remembering which stops own `ars` (docs/04 §14-3)."""
+        items = await self._client.items(STATION_BY_UID, priority=priority, arsId=ars)
+        owners = frozenset(_group_by_stop(items))
+        ttl = self._settings.ttl_static_s if owners else self._settings.ttl_negative_s
+        self._stops.remember_ars_owners(ars, owners, ttl)
+        return items
 
     def _board_row(self, item: dict[str, Any]) -> StopBoardRow | None:
         ref, seq = normalize.stop_route_ref(item), normalize.stop_seq(item)
@@ -257,6 +282,16 @@ class SeoulBusSource:
         return timetable_status(
             self._clock.now(), route.first_bus_time, route.last_bus_time, has_buses=False
         )
+
+
+def _group_by_stop(items: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+    """getStationByUid rows by stId, in upstream order; rows without stId are skipped."""
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for item in items:
+        stop_id = normalize.text(item, "stId")
+        if stop_id:
+            groups.setdefault(stop_id, []).append(item)
+    return groups
 
 
 def _ars(value: str | None) -> str | None:

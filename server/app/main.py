@@ -58,7 +58,10 @@ def create_app(
         if settings.mode is not Mode.DUMMY and http is None:
             owned_http = httpx.AsyncClient()
         source = build_source(settings, clock, http or owned_http)
-        bus_service = BusService(settings, source, TtlCache())
+        cache = TtlCache(
+            prune_above=settings.cache_max_entries, max_entries=settings.cache_max_entries
+        )
+        bus_service = BusService(settings, source, cache)
         app.state.bus_service = bus_service
         app.state.alert_service = AlertService(
             settings, store, bus_service, source, clock, notifier or LogNotifier()
