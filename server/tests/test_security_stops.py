@@ -1,6 +1,6 @@
 """Verification stage, stop lookup round: /stops and /stops/{id}/arrivals (06 SEC-25~27).
 
-Added by the test agent. Known deviations are `xfail(strict=True)` with the finding id of
+Added by the test agent. Findings F-B11 and F-B12 were reproduced here as strict xfail and are fixed; these tests now guard them. Finding ids of
 docs/07_검증결과.md §10 (F-B11, F-B12); they turn red once fixed — then drop the marker.
 """
 
