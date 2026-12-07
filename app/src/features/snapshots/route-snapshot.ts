@@ -12,8 +12,8 @@ import { findInQueries } from './query-cache';
 
 /**
  * What the app already knows about a route before its detail arrives (FL-02, 05 §17-4). `summary` is
- * the full RouteSummary (favorites, recent, search results); alerts and stop boards only know the
- * number (and type). Never passed off as a RouteDetail.
+ * the full RouteSummary (favorites, recent, search results, stop board rows); a local alert only
+ * knows the number. Never passed off as a RouteDetail.
  */
 export type RouteSnapshot = { id: string; name: string; type: RouteType | null; summary: RouteSummary | null };
 
@@ -29,14 +29,21 @@ function fullFrom(value: unknown, routeId: string): RouteSnapshot | null {
   return isRouteSummary(value) && value.id === routeId ? routeSnapshotOf(value) : null;
 }
 
-/** A board row's `route` ({id, name, type}) → number + type only. */
+/** A stop board row's `route`: a full RouteSummary; if only id/name(/type) are valid, number (+type). */
 function fromBoard(data: unknown, routeId: string): RouteSnapshot | null {
   const rows = (data as { rows?: unknown } | null)?.rows;
   if (!Array.isArray(rows)) return null;
   for (const row of rows) {
     const r = (row as { route?: unknown } | null)?.route as Record<string, unknown> | undefined;
     if (!r || r.id !== routeId || !isNumericId(r.id) || !nonEmpty(r.name)) continue;
-    return { id: routeId, name: r.name, type: typeof r.type === 'string' ? safeRouteType(r.type) : null, summary: null };
+    return (
+      fullFrom(r, routeId) ?? {
+        id: routeId,
+        name: r.name,
+        type: typeof r.type === 'string' ? safeRouteType(r.type) : null,
+        summary: null,
+      }
+    );
   }
   return null;
 }
