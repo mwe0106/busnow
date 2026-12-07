@@ -9,11 +9,9 @@ import { ApiError } from '@/api/client';
 import { useRouteDetail } from '@/api/queries';
 import { queryKeys } from '@/api/query-keys';
 import { safeRouteType, safeServiceStatus } from '@/api/types';
-import { RouteTypeBadge } from '@/components/badges';
 import { StatusBanner } from '@/components/banner';
 import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
-import { LastUpdatedLine } from '@/components/last-updated';
 import { useSnackbar } from '@/components/snackbar';
 import { StateView } from '@/components/state-view';
 import { AppText } from '@/components/text';
@@ -27,9 +25,11 @@ import { cancelAlert } from '@/features/alerts/alert-service';
 import { findActiveAlert, useLocalAlerts } from '@/features/alerts/alerts-store';
 import { useAlertSync } from '@/features/alerts/use-alert-sync';
 import { useReconnectedNotice } from '@/features/app/use-reconnected-notice';
+import { useStopArrivalsSnapshot } from '@/features/snapshots/stop-snapshot';
 import { isOld, isStale, pickBanner } from '@/features/route-detail/realtime-status';
 
 import { ArrivalCard } from './arrival-card';
+import { StopInfo } from './stop-info';
 import { useStopArrivals } from './use-stop-arrivals';
 
 type RawParams = { routeId?: string | string[]; stopId?: string | string[]; seq?: string | string[] };
@@ -54,7 +54,16 @@ export function StopArrivalsScreen({ params: raw }: { params: RawParams }) {
       : (list.find((s) => s.id === params.stopId) ?? null);
   }, [params, detail.data]);
 
-  const arrivals = useStopArrivals(params?.routeId ?? null, stop?.id ?? null, stop?.seq ?? null);
+  // FL-01 (05 §17-3): with a seq in the URL, arrivals start together with the detail. The URL values
+  // equal the stop found in the detail (same id + seq), so the query key does not change. Without a
+  // seq the stop must come from the detail first. A failed detail or a missing stop stops them.
+  const detailFailed = detail.isError && !detail.data;
+  const target =
+    stop ??
+    (params && params.seq !== null && !detail.data && !detailFailed ? { id: params.stopId, seq: params.seq } : null);
+  const arrivals = useStopArrivals(params?.routeId ?? null, target?.id ?? null, target?.seq ?? null);
+  // FL-02 (05 §17-4): stop/route values the app already knows, for the first frame.
+  const snapshot = useStopArrivalsSnapshot(params?.routeId ?? null, params?.stopId ?? null, params?.seq ?? null);
   const alerts = useLocalAlerts();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
@@ -64,25 +73,48 @@ export function StopArrivalsScreen({ params: raw }: { params: RawParams }) {
   const goHome = () => router.replace('/' as Href);
   const routeName = detail.data?.route.name;
 
+  // Snapshot shown while the detail is missing: stop info in its final place, cards area waits.
+  const withSnapshot = (state: React.ReactNode, cardsRows: boolean) =>
+    snapshot ? (
+      <ScrollView contentContainerStyle={styles.body}>
+        <StopInfo
+          value={{
+            stopName: snapshot.stopName,
+            arsId: snapshot.arsId,
+            direction: snapshot.direction,
+            routeName: snapshot.route?.name ?? null,
+            routeType: snapshot.route?.type ?? null,
+          }}
+          fetchedAt={null}
+          refreshing={false}
+          stale={false}
+        />
+        {cardsRows ? <StateView kind="skeleton" rows={2} /> : state}
+      </ScrollView>
+    ) : (
+      state
+    );
+
   let content: React.ReactNode;
   if (!params) {
     content = <StateView kind="not-found" text={t('stop.notFound')} onGoHome={goHome} />;
-  } else if (detail.isError) {
+  } else if (detailFailed) {
     content =
       detail.error instanceof ApiError && detail.error.code === 'NOT_FOUND' ? (
         <StateView kind="not-found" text={t('route.notFound')} onGoHome={goHome} />
       ) : (
-        <StateView kind="error" error={detail.error} onRetry={() => void detail.refetch()} />
+        withSnapshot(<StateView kind="error" error={detail.error} onRetry={() => void detail.refetch()} />, false)
       );
   } else if (!detail.data) {
     content =
-      waking === 'gaveUp' ? (
-        <StateView kind="error" error={new ApiError('TIMEOUT', 'gave up')} onRetry={() => void detail.refetch()} />
-      ) : waking === 'waking' ? (
-        <StateView kind="waking" />
-      ) : (
-        <StateView kind="skeleton" rows={3} />
-      );
+      waking === 'gaveUp'
+        ? withSnapshot(
+            <StateView kind="error" error={new ApiError('TIMEOUT', 'gave up')} onRetry={() => void detail.refetch()} />,
+            false,
+          )
+        : waking === 'waking'
+          ? withSnapshot(<StateView kind="waking" />, false)
+          : withSnapshot(<StateView kind="skeleton" rows={3} />, true);
   } else if (!stop) {
     content = <StateView kind="not-found" text={t('stop.notFound')} onGoHome={goHome} />;
   } else {
@@ -100,12 +132,6 @@ export function StopArrivalsScreen({ params: raw }: { params: RawParams }) {
       : noBus || status === 'ended'
         ? t('alert.disabledNotRunning')
         : undefined;
-    const sub = [
-      stop.ars_id ? t('route.arsLabel', { ars: stop.ars_id }) : null,
-      stop.direction ? t('route.toward', { name: stop.direction }) : null,
-    ]
-      .filter(Boolean)
-      .join(t('common.separator'));
 
     let cards: React.ReactNode;
     if (data) {
@@ -151,21 +177,18 @@ export function StopArrivalsScreen({ params: raw }: { params: RawParams }) {
               tintColor={palette.accent}
             />
           }>
-          <View style={styles.info}>
-            <AppText variant="titleLarge" accessibilityRole="header" numberOfLines={2}>
-              {stop.name}
-            </AppText>
-            {sub ? (
-              <AppText variant="bodyMedium" color="textSecondary">
-                {sub}
-              </AppText>
-            ) : null}
-            <View style={styles.routeRow}>
-              <AppText variant="titleMedium">{route.name}</AppText>
-              <RouteTypeBadge type={safeRouteType(route.type)} />
-            </View>
-            <LastUpdatedLine fetchedAt={data?.fetched_at} refreshing={arrivals.isFetching} stale={isOld(arrivals.dataUpdatedAt, now())} />
-          </View>
+          <StopInfo
+            value={{
+              stopName: stop.name,
+              arsId: stop.ars_id,
+              direction: stop.direction,
+              routeName: route.name,
+              routeType: safeRouteType(route.type),
+            }}
+            fetchedAt={data?.fetched_at}
+            refreshing={arrivals.isFetching}
+            stale={isOld(arrivals.dataUpdatedAt, now())}
+          />
           {cards}
           {activeAlert ? (
             <View style={styles.alertOn}>
@@ -246,7 +269,9 @@ export function StopArrivalsScreen({ params: raw }: { params: RawParams }) {
 
   return (
     <SafeAreaView edges={['bottom']} style={[styles.screen, { backgroundColor: palette.background }]}>
-      <Stack.Screen options={{ title: stop?.name ?? routeName ?? t('route.title') }} />
+      <Stack.Screen
+        options={{ title: stop?.name ?? routeName ?? snapshot?.stopName ?? snapshot?.route?.name ?? t('route.title') }}
+      />
       {content}
     </SafeAreaView>
   );
@@ -255,8 +280,6 @@ export function StopArrivalsScreen({ params: raw }: { params: RawParams }) {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   body: { padding: Spacing.lg, gap: Spacing.md },
-  info: { gap: Spacing.xs },
-  routeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.sm },
   card: { borderRadius: Radius.lg, padding: Spacing.lg, gap: Spacing.xs },
   alertOn: { gap: Spacing.sm },
   alertStatus: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, minHeight: 48 },

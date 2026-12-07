@@ -31,3 +31,8 @@ export const SNACKBAR_SCREEN_READER_MS = 10_000;
 export const STATIC_STALE_MS = 24 * 60 * 60 * 1000;
 export const SEARCH_STALE_MS = 60 * 60 * 1000;
 export const HEALTH_STALE_MS = 5 * 60 * 1000;
+
+/** FL-03 server warm-up (05 §17-2): after this long in the background, ping /health on return. */
+export const WARMUP_AFTER_BACKGROUND_MS = 10 * 60 * 1000;
+/** Skip the warm-up when /health succeeded this recently (the instance is still up). */
+export const WARMUP_RECENT_MS = 60 * 1000;

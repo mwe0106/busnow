@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiError } from '@/api/client';
 import { useRouteDetail, useRoutePath } from '@/api/queries';
-import { type Bus, safeServiceStatus, type Stop } from '@/api/types';
+import { type Bus, type RouteSummary, safeServiceStatus, type Stop } from '@/api/types';
 import { StatusBanner } from '@/components/banner';
 import { LastUpdatedLine } from '@/components/last-updated';
 import { SegmentedTabs } from '@/components/segmented';
@@ -26,6 +26,7 @@ import { favoriteActions } from '@/features/favorites/favorites-store';
 import { recentActions } from '@/features/favorites/recent-store';
 import { RouteMapView } from '@/features/route-map/route-map-view';
 import { canDrawMap } from '@/features/route-map/projection';
+import { routeSnapshotOf, useRouteSnapshot } from '@/features/snapshots/route-snapshot';
 
 import { buildStopItems, findStopIndex, type StopItem } from './build-stop-items';
 import { BusSheet } from './bus-sheet';
@@ -48,8 +49,13 @@ export function RouteDetailScreen({ params: raw }: { params: RawParams }) {
   const params = useMemo(() => parseRouteParams(raw), [raw]);
   const routeId = params?.routeId ?? null;
 
+  // FL-01 (05 §17-3): buses start together with the detail, straight from the URL's routeId. They
+  // are only held until the detail arrives; a failed detail (404 included) stops them.
   const detail = useRouteDetail(routeId);
-  const buses = useRouteBuses(detail.data ? routeId : null);
+  const detailFailed = detail.isError && !detail.data;
+  const buses = useRouteBuses(detailFailed ? null : routeId);
+  // FL-02 (05 §17-4): a known summary draws the header on the first frame.
+  const snapshot = useRouteSnapshot(routeId);
   const [mode, setMode] = useState<Mode>('list');
   const path = useRoutePath(routeId, mode === 'map' && !!detail.data);
   const alerts = useLocalAlerts();
@@ -63,6 +69,7 @@ export function RouteDetailScreen({ params: raw }: { params: RawParams }) {
 
   // Recent + favorite snapshot follow a successful detail; 404 marks a favorite stale (EX-08).
   const route = detail.data?.route;
+  const header = useMemo(() => (route ? routeSnapshotOf(route) : null), [route]);
   useEffect(() => {
     if (route) {
       recentActions.record(route);
@@ -131,20 +138,25 @@ export function RouteDetailScreen({ params: raw }: { params: RawParams }) {
     stops.filter((s) => findActiveAlert(alerts, routeId as string, s.seq)).map((s) => s.seq),
   );
 
+  const modeTabs = (disabled: boolean) => (
+    <SegmentedTabs<Mode>
+      value={mode}
+      onChange={setMode}
+      disabled={disabled}
+      options={[
+        { value: 'list', label: t('route.list'), a11yLabel: t('route.listA11y'), testID: 'segment-list' },
+        { value: 'map', label: t('route.map'), a11yLabel: t('route.mapA11y'), testID: 'segment-map' },
+      ]}
+    />
+  );
+
   let content: React.ReactNode;
-  if (detail.data) {
+  if (detail.data && header) {
     const firstBus = normalizeHm(detail.data.route.first_bus_time);
     content = (
       <>
         <View style={[styles.fixed, { borderBottomColor: palette.border }]}>
-          <SegmentedTabs<Mode>
-            value={mode}
-            onChange={setMode}
-            options={[
-              { value: 'list', label: t('route.list'), a11yLabel: t('route.listA11y'), testID: 'segment-list' },
-              { value: 'map', label: t('route.map'), a11yLabel: t('route.mapA11y'), testID: 'segment-map' },
-            ]}
-          />
+          {modeTabs(false)}
           <LastUpdatedLine
             fetchedAt={buses.data?.fetched_at}
             refreshing={buses.isFetching}
@@ -163,7 +175,7 @@ export function RouteDetailScreen({ params: raw }: { params: RawParams }) {
             extraData={`${stale}-${highlightSeq}-${[...alertSeqs].join(',')}`}
             keyExtractor={(item) => item.key}
             getItemType={(item) => item.type}
-            ListHeaderComponent={<RouteInfoHeader route={detail.data.route} />}
+            ListHeaderComponent={<RouteInfoHeader route={header} />}
             onScrollBeginDrag={() => setHighlightCleared(true)}
             refreshControl={
               <RefreshControl refreshing={false} onRefresh={onRefresh} colors={[palette.accent]} tintColor={palette.accent} />
@@ -217,31 +229,52 @@ export function RouteDetailScreen({ params: raw }: { params: RawParams }) {
     );
   } else if (notFound) {
     content = <StateView kind="not-found" text={t('route.notFound')} onGoHome={() => router.replace('/' as Href)} />;
-  } else if (detail.isError) {
-    content =
-      !buses.online && detail.error instanceof ApiError && detail.error.code === 'NETWORK' ? (
-        <StateView kind="offline" onRetry={() => void detail.refetch()} />
-      ) : (
-        <StateView kind="error" error={detail.error} onRetry={() => void detail.refetch()} />
-      );
-  } else if (!buses.online && !detail.isFetching) {
-    content = <StateView kind="offline" onRetry={() => void detail.refetch()} />;
-  } else if (waking === 'gaveUp') {
-    content = (
-      <StateView kind="error" error={new ApiError('TIMEOUT', 'gave up')} onRetry={() => void detail.refetch()} />
-    );
-  } else if (waking === 'waking') {
-    content = <StateView kind="waking" />;
   } else {
-    content = <StateView kind="skeleton" rows={8} />;
+    let state: React.ReactNode;
+    if (detail.isError) {
+      state =
+        !buses.online && detail.error instanceof ApiError && detail.error.code === 'NETWORK' ? (
+          <StateView kind="offline" onRetry={() => void detail.refetch()} />
+        ) : (
+          <StateView kind="error" error={detail.error} onRetry={() => void detail.refetch()} />
+        );
+    } else if (!buses.online && !detail.isFetching) {
+      state = <StateView kind="offline" onRetry={() => void detail.refetch()} />;
+    } else if (waking === 'gaveUp') {
+      state = (
+        <StateView kind="error" error={new ApiError('TIMEOUT', 'gave up')} onRetry={() => void detail.refetch()} />
+      );
+    } else if (waking === 'waking') {
+      state = <StateView kind="waking" />;
+    } else {
+      state = <StateView kind="skeleton" rows={8} />;
+    }
+    // FL-02: with a known summary, the fixed area and the header are already in their final place;
+    // realtime data that came first is held (not shown) until the detail arrives (05 §17-3).
+    content = snapshot ? (
+      <>
+        <View style={[styles.fixed, { borderBottomColor: palette.border }]}>
+          {modeTabs(true)}
+          <LastUpdatedLine fetchedAt={null} refreshing={false} />
+        </View>
+        <RouteInfoHeader route={snapshot} />
+        {state}
+      </>
+    ) : (
+      state
+    );
   }
 
   return (
     <SafeAreaView edges={['bottom']} style={[styles.screen, { backgroundColor: palette.background }]}>
       <Stack.Screen
         options={{
-          title: detail.data?.route.name ?? t('route.title'),
-          headerRight: detail.data ? () => <FavoriteToggle route={detail.data.route} /> : undefined,
+          title: detail.data?.route.name ?? (notFound ? undefined : snapshot?.name) ?? t('route.title'),
+          headerRight: detail.data
+            ? () => <FavoriteToggle route={detail.data.route} />
+            : snapshot?.summary && !notFound
+              ? () => <FavoriteToggle route={snapshot.summary as RouteSummary} />
+              : undefined,
         }}
       />
       {content}

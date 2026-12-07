@@ -11,6 +11,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { makeQueryClient } from '@/api/query-client';
 import { SnackbarProvider } from '@/components/snackbar';
 import { useAppBootstrap } from '@/features/app/use-app-bootstrap';
+import { useServerWarmup } from '@/features/app/use-server-warmup';
 import { useNotificationRouting } from '@/features/alerts/use-notification-routing';
 
 /**
@@ -21,6 +22,8 @@ export const unstable_settings = { anchor: 'index' };
 
 function AppEffects() {
   useAppBootstrap();
+  // FL-03: wake the server at start / after a long background, whatever screen is shown (05 §17-2).
+  useServerWarmup();
   useNotificationRouting();
   return null;
 }

@@ -2,7 +2,7 @@
  * Query hooks and option factories (05 §3). Realtime hooks take `active` (screen focused, app in
  * foreground, online) and poll every 15 s only while it is true; otherwise no request at all.
  */
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 
 import {
   HEALTH_STALE_MS,
@@ -24,13 +24,21 @@ import type {
   StopSummary,
 } from './types';
 
-export function useHealth() {
-  return useQuery({
+/**
+ * `/health` options shared by the demo badge / settings (`useHealth`) and the root warm-up
+ * (05 §17-2), so both use one cache entry and one in-flight request.
+ */
+export function healthQueryOptions() {
+  return queryOptions({
     queryKey: queryKeys.health(),
     queryFn: ({ signal }) => apiGet<Health>('/health', {}, signal),
     staleTime: HEALTH_STALE_MS,
     retry: false,
   });
+}
+
+export function useHealth() {
+  return useQuery(healthQueryOptions());
 }
 
 /** Route number search. Static data: cached for a day on the server, an hour here. */
