@@ -71,9 +71,19 @@ async def test_village_route_has_null_timetable_fields(dummy_api):
 
 
 async def test_path(dummy_api):
+    # The API sends the 1 m simplification of the dummy path (docs/04 §15-2, §15-5): never more
+    # points than the source, and every stop still lies on the path.
+    from app.path_compact import max_deviation_m
+    from app.schemas import LatLng
+    from app.sources.dummy.network import build_network
+
     body = (await dummy_api.get(f"/routes/{R472}/path")).json()
     assert body["route_id"] == R472
-    assert len(body["points"]) > 41 * 2
+    network = build_network()[R472]
+    points = [LatLng(**p) for p in body["points"]]
+    assert 41 < len(points) <= len(network.path_points())
+    stops = [LatLng(lat=n.point[0], lng=n.point[1]) for n in network.stops]
+    assert max_deviation_m(stops, points) <= 1.1
 
 
 async def test_buses(dummy_api):

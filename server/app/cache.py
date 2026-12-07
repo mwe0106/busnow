@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.errors import NotFound
+from app.timing import record_cache
 
 
 @dataclass(frozen=True)
@@ -53,12 +54,15 @@ class TtlCache:
         """
         hit = self._fresh(key)
         if hit is not None:
+            record_cache("hit")
             return _unwrap(hit[1])
 
         pending = self._inflight.get(key)
         if pending is not None:
+            record_cache("join")
             return await asyncio.shield(pending)
 
+        record_cache("miss")
         future: asyncio.Future[Any] = asyncio.get_running_loop().create_future()
         self._inflight[key] = future
         try:

@@ -64,6 +64,10 @@ class Settings(BaseSettings):
     # --- HTTP ---
     max_body_bytes: int = 1024
 
+    # --- responses (docs/04 §15-2) ---
+    # Route path simplification tolerance in metres; 0 keeps every (rounded, de-duplicated) point.
+    path_simplify_m: float = Field(default=1.0, ge=0, le=50)
+
     # --- logging ---
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"  # busnow.*
 

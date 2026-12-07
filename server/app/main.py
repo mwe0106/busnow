@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import FastAPI
+from starlette.middleware.gzip import GZipMiddleware
 
 from app.alerts.notifier import LogNotifier, Notifier
 from app.alerts.service import AlertService, cancel_task
@@ -21,10 +22,14 @@ from app.middleware import (
     SecurityHeadersMiddleware,
     Sleep,
     StartupTimer,
+    TimingMiddleware,
 )
 from app.routers import alerts, meta, routes, stops
 from app.service import BusService
 from app.sources.factory import build_source
+
+GZIP_MINIMUM_BYTES = 1024
+GZIP_COMPRESS_LEVEL = 6
 
 
 def default_clock(settings: Settings) -> Clock:
@@ -92,7 +97,11 @@ def create_app(
     app.include_router(stops.router)
     app.include_router(alerts.router)
 
-    # Added last = outermost: the size limit runs before anything else reads the body.
+    # Added last = outermost (docs/04 §15-1). Innermost: gzip, so outer middleware only adds
+    # headers to the final (compressed) response. The size limit runs before the body is read.
+    app.add_middleware(
+        GZipMiddleware, minimum_size=GZIP_MINIMUM_BYTES, compresslevel=GZIP_COMPRESS_LEVEL
+    )
     if settings.mode is Mode.DUMMY and (settings.dummy_warmup_s or settings.dummy_delay_ms):
         app.add_middleware(
             DummyLatencyMiddleware,
@@ -102,6 +111,7 @@ def create_app(
             sleep=sleep,
         )
     app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_body_bytes)
+    app.add_middleware(TimingMiddleware)  # times 413s too
     app.add_middleware(SecurityHeadersMiddleware)  # outermost: 413s get the header too
     return app
 
