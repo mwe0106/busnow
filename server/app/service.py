@@ -6,6 +6,7 @@ the stop board's not-found, which depends on the hint and is handled by the sour
 
 from app.cache import TtlCache
 from app.config import Settings
+from app.path_compact import compact_path
 from app.schemas import (
     RouteBuses,
     RouteDetail,
@@ -53,11 +54,15 @@ class BusService:
         )
 
     async def route_path(self, route_id: str) -> RoutePath:
+        """Rounded, de-duplicated and simplified once per cache fill (docs/04 §15-2)."""
+
+        async def load() -> RoutePath:
+            path = await self.source.route_path(route_id)
+            points = compact_path(path.points, self._settings.path_simplify_m)
+            return RoutePath(route_id=path.route_id, points=points)
+
         return await self._cache.get_or_load(
-            f"path:{route_id}",
-            self._settings.ttl_static_s,
-            lambda: self.source.route_path(route_id),
-            negative_ttl_s=self._negative_ttl,
+            f"path:{route_id}", self._settings.ttl_static_s, load, negative_ttl_s=self._negative_ttl
         )
 
     async def route_buses(self, route_id: str) -> RouteBuses:

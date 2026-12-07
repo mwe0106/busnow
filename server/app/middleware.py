@@ -1,11 +1,13 @@
-"""Pure ASGI middleware: security headers, request body limit, dummy-mode latency injection."""
+"""Pure ASGI middleware: security headers, stage timing, request body limit, dummy latency."""
 
 import asyncio
 import json
+import logging
 import time
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from app import timing
 from app.errors import ErrorBody
 
 Scope = dict[str, Any]
@@ -39,6 +41,52 @@ class SecurityHeadersMiddleware:
             await send(message)
 
         await self.app(scope, receive, send_with_headers)
+
+
+timing_logger = logging.getLogger("busnow.timing")
+
+
+class TimingMiddleware:
+    """`Server-Timing` header and one `busnow.timing` log line per request (docs/04 §15-3).
+
+    The log names the route template only (never the raw path or query string). A 500 is built
+    by Starlette's ServerErrorMiddleware outside this one, so it is logged but has no header.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        started = time.perf_counter()
+        record, token = timing.start()
+        status = 500
+
+        async def send_with_timing(message: Message) -> None:
+            nonlocal status
+            if message["type"] == "http.response.start":
+                status = message["status"]
+                app_ms = (time.perf_counter() - started) * 1000
+                headers = list(message.get("headers") or [])
+                headers.append((b"server-timing", record.header(app_ms).encode()))
+                message = {**message, "headers": headers}
+            await send(message)
+
+        try:
+            await self.app(scope, receive, send_with_timing)
+        finally:
+            timing.finish(token)
+            route = getattr(scope.get("route"), "path", None) or "-"
+            timing_logger.info(
+                "timing method=%s route=%s status=%d app_ms=%.1f %s",
+                scope.get("method", "-"),
+                route,
+                status,
+                (time.perf_counter() - started) * 1000,
+                record.log_fields(),
+            )
 
 
 async def send_error(send: Send, status: int, code: str, message: str) -> None:

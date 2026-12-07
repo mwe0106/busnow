@@ -14,6 +14,7 @@ It returns raw upstream items. Field mapping into the app's schema lives in norm
 import json
 import logging
 import re
+import time
 import xml.etree.ElementTree as ET
 from collections import Counter
 from collections.abc import Callable
@@ -27,6 +28,7 @@ import httpx
 from app.config import Mode, Settings
 from app.errors import ApiError, ReplayMiss, UpstreamAuth, UpstreamQuota, UpstreamUnavailable
 from app.seoulbus.fixtures import FixtureStore
+from app.timing import record_upstream
 
 KST = timedelta(hours=9)
 
@@ -157,11 +159,14 @@ class SeoulBusClient:
             search_budget=self._settings.upstream_search_budget,
         ):
             raise UpstreamQuota(f"daily upstream budget reached: {operation}")
+        started = time.perf_counter()
         try:
             response = await self._http.get(url, timeout=self._settings.upstream_timeout_s)
         except httpx.HTTPError as exc:
             # `from None`: the chained httpx error would carry the URL, which holds the key.
             raise UpstreamUnavailable(f"{operation}: {type(exc).__name__}") from None
+        finally:
+            record_upstream((time.perf_counter() - started) * 1000)
         return response.status_code, response.text
 
 

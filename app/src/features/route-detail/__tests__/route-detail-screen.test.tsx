@@ -6,7 +6,7 @@ import { alertsStore } from '@/features/alerts/alerts-store';
 import { favoritesStore } from '@/features/favorites/favorites-store';
 import { recentStore } from '@/features/favorites/recent-store';
 import { RouteDetailScreen } from '@/features/route-detail/route-detail-screen';
-import { callCount, fetchMock, installFetchMock, mockApi } from '@/test-utils/api-mock';
+import { callCount, calls, fetchMock, installFetchMock, mockApi } from '@/test-utils/api-mock';
 import { resetEnv, setEnv } from '@/test-utils/env';
 import { router } from '@/test-utils/expo-router-mock';
 import {
@@ -160,7 +160,8 @@ describe('S02 route detail', () => {
     await renderRoute({ routeId: '990000011' }, true);
     await advance(1_000);
     await advance(2_000);
-    expect(callCount('/routes/990000011')).toBe(3);
+    // exact path: since FL-01 the buses request (404 here, not retried) starts in parallel (05 §17-3)
+    expect(calls().filter((c) => c === 'GET /routes/990000011')).toHaveLength(3);
     expect(screen.getByText('버스 정보 서비스가 응답하지 않아요. 잠시 후 다시 시도해 주세요')).toBeTruthy();
     expect(screen.getByRole('button', { name: '다시 시도' })).toBeTruthy();
   });
@@ -169,7 +170,7 @@ describe('S02 route detail', () => {
     mockApi({ '/health': health('live'), '/routes/990000012': { status: 503, body: { code: 'UPSTREAM_QUOTA', message: 'x' } } });
     await renderRoute({ routeId: '990000012' }, true);
     await advance(10_000);
-    expect(callCount('/routes/990000012')).toBe(1);
+    expect(calls().filter((c) => c === 'GET /routes/990000012')).toHaveLength(1);
     expect(screen.getByText('오늘 버스 정보 조회 한도를 넘었어요. 내일 다시 이용해 주세요')).toBeTruthy();
   });
 

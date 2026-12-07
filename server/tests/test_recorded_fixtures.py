@@ -46,7 +46,8 @@ async def test_real_buses_and_path():
     assert buses["service_status"] == "running" and len(buses["buses"]) == 24
     assert all(b["position"] is not None and b["stop_seq"] >= 1 for b in buses["buses"])
     path = (await _replay("/routes/100100075/path")).json()
-    assert len(path["points"]) > 1000
+    # 1,451 recorded points; the API sends the 1 m simplification (docs/04 §15-2, §15-5).
+    assert 300 <= len(path["points"]) < 1451
 
 
 def test_placeholder_second_bus_is_none():

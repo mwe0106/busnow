@@ -77,7 +77,13 @@ _STRUCTURED_ARGS = frozenset({"uvicorn.access"})
 _FILTER = RedactingFilter()
 APP_LOGGER = "busnow"
 # Logger filters only see records created on that exact logger, so every app logger is listed.
-APP_LOGGERS = (APP_LOGGER, "busnow.errors", "busnow.alerts", "busnow.alerts.notifier")
+APP_LOGGERS = (
+    APP_LOGGER,
+    "busnow.errors",
+    "busnow.alerts",
+    "busnow.alerts.notifier",
+    "busnow.timing",
+)
 REDACTED_LOGGERS = ("uvicorn.access", "uvicorn.error", "httpx", "httpcore", *APP_LOGGERS)
 LOG_FORMAT = "%(levelname)s:     %(name)s - %(message)s"
 

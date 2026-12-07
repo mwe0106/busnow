@@ -29,4 +29,22 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   block: { minHeight: 14, borderRadius: Radius.sm },
+  bar: { borderRadius: Radius.sm },
 });
+
+/**
+ * One static placeholder bar where a value is not known yet (FL-02 partial snapshot, 05 §17-4).
+ * Hidden from screen readers; `height` matches the text line it stands in for, so nothing moves
+ * when the real value arrives.
+ */
+export function SkeletonBar({ width = '60%', height = 20, testID }: { width?: `${number}%`; height?: number; testID?: string }) {
+  const palette = usePalette();
+  return (
+    <View
+      testID={testID}
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+      style={[styles.bar, { backgroundColor: palette.surface, width, minHeight: height }]}
+    />
+  );
+}
