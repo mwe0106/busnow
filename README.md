@@ -4,12 +4,11 @@
 
 *A Seoul city-bus app: live bus positions on a route diagram, stop arrival boards and arrival alerts. React Native (Expo SDK 58) + TypeScript client, FastAPI server on Cloud Run, Seoul open data.*
 
-<!-- 스크린샷: docs/screenshots/ 에 추가 후 아래 표의 주석을 해제 -->
-<!--
-| 노선 검색 | 노선 상세(실시간 버스) | 간이 노선도 | 정류장 도착 현황판 |
+| 노선 검색 | 노선 상세 — 실시간 버스 | 정류장 검색 탭 | 홈 — 최근 본 노선 |
 |---|---|---|---|
-| ![](docs/screenshots/01-search.png) | ![](docs/screenshots/02-route.png) | ![](docs/screenshots/03-diagram.png) | ![](docs/screenshots/04-stop-board.png) |
--->
+| <img src="docs/screenshots/01-route-search.jpg" width="200" alt="노선번호 600 검색 결과 목록"> | <img src="docs/screenshots/02-route-live.jpg" width="200" alt="600번 노선 상세: 정류장 목록 위에 정차 중·이동 중 버스와 혼잡도·저상 표시"> | <img src="docs/screenshots/03-stop-search.jpg" width="200" alt="정류장 탭: 이름 또는 5자리 번호 검색, 최근 본 정류장 영등포역"> | <img src="docs/screenshots/04-home-recent.jpg" width="200" alt="노선 탭 홈: 즐겨찾는 노선과 최근 본 노선 600"> |
+
+<sub>Android 실기기, 실데이터(live) 모드 화면.</sub>
 
 ## 주요 기능
 
