@@ -88,7 +88,7 @@ cd server && uv sync && uv run uvicorn app.main:app --port 8000
 cd app && npm install && cp .env.example .env && npx expo run:android
 ```
 
-Android APK는 GitHub Actions `android-apk` 워크플로의 결과물(artifact)로 받을 수 있습니다. iOS는 코드 레벨 대응만 했고 실기기로 확인하지 않았습니다.
+Android APK는 [Releases](../../releases)에서 받을 수 있습니다(점검용, debug keystore 서명). 매 빌드의 APK는 GitHub Actions `android-apk` 결과물(artifact, 14일 보관)로도 나옵니다. iOS는 코드 레벨 대응만 했고 실기기로 확인하지 않았습니다.
 
 ## 데이터 출처
 

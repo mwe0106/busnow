@@ -34,3 +34,7 @@
 - debug keystore 서명이라 같은 패키지명의 다른 앱(스토어 정식판)과는 서로 업데이트가 안 된다 → 점검용 한정
 - iOS 빌드 없음(장비 없음, 01 가정)
 - 서버가 실데이터(`live`) 모드라 공공 API 개발계정 한도(기능당 하루 1,000회)를 쓴다. 점검이 길어지면 서버를 `dummy`로 바꿔 재배포(08 §2)
+
+## 5. 릴리스 (2026-12-11 추가)
+
+artifact는 14일 뒤 삭제되므로, 오래 공유할 APK는 GitHub Release로 남긴다. Actions → `android-apk` → **Run workflow** → `release_tag`에 `v1.2.3` 형식 입력 → 빌드 후 `release` 작업이 그 태그로 Release를 만들고 APK·SHA-256을 붙인다. 권한은 `release` 작업에만 `contents: write`.
